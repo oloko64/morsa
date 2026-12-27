@@ -7,15 +7,21 @@ object Archives {
 
     /**
      * Opens an archive and takes ownership of [file], which must be seekable. [displayName] names the content
-     * of single-file formats such as .gz.
+     * of single-file formats such as .gz. Opening formats without an index reads the whole archive, so [progress]
+     * reports how much of the file was read.
      */
-    fun open(file: ParcelFileDescriptor, displayName: String, password: String? = null): ArchiveReader {
+    fun open(
+        file: ParcelFileDescriptor,
+        displayName: String,
+        password: String? = null,
+        progress: ProgressListener = ProgressListener { _, _ -> true },
+    ): ArchiveReader {
         try {
             val format = SevenZipNative.detect(file.fd)
             return if (format != null) {
                 SevenZipReader.open(file, format, password)
             } else {
-                LibarchiveReader.open(file, displayName)
+                LibarchiveReader.open(file, displayName, progress)
             }
         } catch (e: Throwable) {
             file.close()
@@ -42,6 +48,10 @@ object Archives {
         if (password != null && !isPasswordSupported(options, password)) {
             output.close()
             throw ArchiveException.UnsupportedPassword()
+        }
+        items.groupingBy { it.path.trimEnd('/') }.eachCount().entries.find { it.value > 1 }?.let {
+            output.close()
+            throw ArchiveException.DuplicatePath(it.key)
         }
         when (options) {
             is SevenZipOptions -> SevenZipWriter.create(output, items, options, password, progress)

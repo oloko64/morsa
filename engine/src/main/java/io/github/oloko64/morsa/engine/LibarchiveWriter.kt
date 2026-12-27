@@ -12,13 +12,17 @@ internal object LibarchiveWriter {
     private const val BUFFER_SIZE = 256 * 1024
     private const val FILE_MODE = 420 // 0644
     private const val DIRECTORY_MODE = 493 // 0755
+    private val EMPTY_LZ4_FRAME = byteArrayOf(
+        0x04, 0x22, 0x4D, 0x18, 0x64, 0x40, 0xA7.toByte(), 0, 0, 0, 0, 0x05, 0x5D, 0xCC.toByte(), 0x02,
+    )
 
+    // GNU tar headers keep names byte for byte. libarchive normalizes accents when it reads pax headers.
     fun createTar(
         output: ParcelFileDescriptor,
         items: List<SourceItem>,
         compression: StreamCompression,
         progress: ProgressListener,
-    ) = create(output, items, compression, progress, Archive::writeSetFormatPaxRestricted)
+    ) = create(output, items, compression, progress, Archive::writeSetFormatGnutar)
 
     fun createSingleFile(
         output: ParcelFileDescriptor,
@@ -30,7 +34,23 @@ internal object LibarchiveWriter {
             output.close()
             throw ArchiveException.InvalidOptions()
         }
-        create(output, items, compression, progress, Archive::writeSetFormatRaw)
+        if (compression is StreamCompression.Lz4 && items[0].size == 0L) {
+            createEmptyLz4(output, items[0])
+        } else {
+            create(output, items, compression, progress, Archive::writeSetFormatRaw)
+        }
+    }
+
+    // libarchive crashes when an lz4 stream ends without any data.
+    private fun createEmptyLz4(output: ParcelFileDescriptor, item: SourceItem) = output.use {
+        item.open().use { input -> requireEnd(input, item) }
+        Os.write(output.fileDescriptor, ByteBuffer.wrap(EMPTY_LZ4_FRAME))
+    }
+
+    private fun requireEnd(input: ParcelFileDescriptor, item: SourceItem) {
+        if (Os.read(input.fileDescriptor, ByteBuffer.allocateDirect(1)) != 0) {
+            throw ArchiveException.SourceChanged(item.path)
+        }
     }
 
     private fun create(
@@ -86,12 +106,13 @@ internal object LibarchiveWriter {
                     if (!progress.onProgress(completed, total)) throw ArchiveException.Cancelled()
                     buffer.clear().limit(minOf(remaining, BUFFER_SIZE.toLong()).toInt())
                     val count = Os.read(input.fileDescriptor, buffer)
-                    if (count <= 0) throw ArchiveException.Failed("${item.path} changed while it was being read")
+                    if (count <= 0) throw ArchiveException.SourceChanged(item.path)
                     buffer.flip()
                     while (buffer.hasRemaining()) Archive.writeData(archive, buffer)
                     remaining -= count
                     completed += count
                 }
+                requireEnd(input, item)
             }
         }
         progress.onProgress(completed, total)
@@ -100,7 +121,7 @@ internal object LibarchiveWriter {
     private fun writeHeader(archive: Long, item: SourceItem) {
         val entry = NativeEntry.new2(archive)
         try {
-            NativeEntry.setPathnameUtf8(entry, item.path)
+            NativeEntry.setPathname(entry, item.path.encodeToByteArray())
             NativeEntry.setFiletype(entry, if (item.isDirectory) NativeEntry.AE_IFDIR else NativeEntry.AE_IFREG)
             NativeEntry.setPerm(entry, if (item.isDirectory) DIRECTORY_MODE else FILE_MODE)
             NativeEntry.setSize(entry, if (item.isDirectory) 0 else item.size)

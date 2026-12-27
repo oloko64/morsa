@@ -36,13 +36,15 @@ internal class SevenZipReader private constructor(
         sink: OutputSink,
         selection: Set<Int>?,
         maxBytes: Long,
+        stopOnWrongPassword: Boolean,
         progress: ProgressListener,
     ): ExtractReport {
         check(!closed) { "Archive is closed" }
         val plan = ExtractPlan(entries, selection)
-        if (plan.paths.isEmpty()) return ExtractReport(0, plan.failures)
+        if (plan.paths.isEmpty()) return ExtractReport(0, plan.failures, SevenZipNative.isDamaged(handle))
         var extracted = 0
         var openIndex = -1
+        var passwordConfirmed = false
         val callback = object : SevenZipNative.ExtractCallback {
             override fun openOutput(index: Int): Int {
                 val path = plan.paths[index] ?: return -1
@@ -62,6 +64,10 @@ internal class SevenZipReader private constructor(
                 if (reason == null) extracted++ else plan.failures += EntryFailure(entry, reason)
                 if (openIndex == index) sink.onFileFinished(plan.paths.getValue(index), entry, reason == null)
                 openIndex = -1
+                if (reason == FailureReason.WRONG_PASSWORD && stopOnWrongPassword && !passwordConfirmed) {
+                    throw ArchiveException.WrongPassword()
+                }
+                if (reason == null && entry.isEncrypted && entry.size != 0L) passwordConfirmed = true
             }
 
             override fun onProgress(completed: Long, total: Long) = progress.onProgress(completed, total)
@@ -69,7 +75,7 @@ internal class SevenZipReader private constructor(
         SevenZipNative.check(
             SevenZipNative.extract(handle, plan.paths.keys.toIntArray(), password, maxBytes, callback)
         )
-        return ExtractReport(extracted, plan.failures)
+        return ExtractReport(extracted, plan.failures, SevenZipNative.isDamaged(handle))
     }
 
     override fun close() {

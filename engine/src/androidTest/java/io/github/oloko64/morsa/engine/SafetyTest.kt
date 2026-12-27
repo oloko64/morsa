@@ -48,6 +48,34 @@ class SafetyTest {
     }
 
     @Test
+    fun cancelsOpeningAndReportsReadProgress() {
+        Archives.create(TestFiles.output("o.tar.gz"), TestFiles.items, TarOptions(StreamCompression.Gzip()))
+        assertThrows(ArchiveException.Cancelled::class.java) { TestFiles.open("o.tar.gz") { read, _ -> read == 0L } }
+        var last = 0L to 0L
+        TestFiles.open("o.tar.gz") { read, total -> last = read to total; true }.close()
+        assertEquals(File(TestFiles.work, "archives/o.tar.gz").length(), last.second)
+        assertTrue(last.first > last.second / 2)
+    }
+
+    @Test
+    fun stopsEarlyOnWrongPassword() {
+        val zip = ZipOptions() to ZIP_PASSWORD
+        val sevenZip = SevenZipOptions(encryptHeaders = false) to PASSWORD
+        for ((name, options) in mapOf("w.zip" to zip, "w.7z" to sevenZip)) {
+            Archives.create(TestFiles.output(name), TestFiles.items, options.first, options.second)
+            TestFiles.open(name, "wrong").use {
+                assertThrows(name, ArchiveException.WrongPassword::class.java) {
+                    it.extract(DirectorySink(name), stopOnWrongPassword = true)
+                }
+            }
+            TestFiles.open(name, options.second).use {
+                val report = it.extract(DirectorySink(name), stopOnWrongPassword = true)
+                assertEquals(TestFiles.content.size, report.extractedFiles)
+            }
+        }
+    }
+
+    @Test
     fun forwardsCallerExceptions() {
         val broken = SourceItem("broken", false, 10, null) { throw IOException("gone") }
         for (options in listOf(SevenZipOptions(), ZipOptions(), TarOptions())) {

@@ -40,7 +40,12 @@ enum class FailureReason { UNSAFE_PATH, LINK, UNSUPPORTED_METHOD, CORRUPT, WRONG
 
 data class EntryFailure(val entry: ArchiveEntry, val reason: FailureReason)
 
-data class ExtractReport(val extractedFiles: Int, val failures: List<EntryFailure>)
+/** [archiveDamaged] means that the archive itself is incomplete, so files may be missing from its list. */
+data class ExtractReport(
+    val extractedFiles: Int,
+    val failures: List<EntryFailure>,
+    val archiveDamaged: Boolean = false,
+)
 
 sealed class ArchiveException(message: String, cause: Throwable? = null) : IOException(message, cause) {
     class Unsupported : ArchiveException("Unsupported archive format")
@@ -48,6 +53,8 @@ sealed class ArchiveException(message: String, cause: Throwable? = null) : IOExc
     class PasswordRequired : ArchiveException("Archive requires a password")
     class WrongPassword : ArchiveException("Wrong password")
     class UnsupportedPassword : ArchiveException("The format does not support this password")
+    class SourceChanged(path: String) : ArchiveException("$path changed while it was being read")
+    class DuplicatePath(path: String) : ArchiveException("More than one file is named $path")
     class Cancelled : ArchiveException("Operation cancelled")
     class LimitExceeded : ArchiveException("Extracted size exceeds the limit")
     class InvalidOptions(cause: Throwable? = null) : ArchiveException("Invalid compression options", cause)
