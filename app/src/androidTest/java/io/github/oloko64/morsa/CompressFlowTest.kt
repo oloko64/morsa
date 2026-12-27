@@ -144,8 +144,13 @@ class CompressFlowTest : FlowTest() {
     }
 
     /** Android 13 and later cover a corner of the screen for some seconds after something was copied. */
-    private fun waitForClipboardPreview() =
-        assertTrue(device.wait(Until.gone(By.res("com.android.systemui", "clipboard_ui")), TIMEOUT))
+    private fun waitForClipboardPreview() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val preview = By.res("com.android.systemui", "clipboard_ui")
+        // It only appears a moment after the copy. Without this, the wait could end before that.
+        device.wait(Until.hasObject(preview), 3_000)
+        assertTrue(device.wait(Until.gone(preview), TIMEOUT))
+    }
 
     private fun copied() = clipboard()?.getItemAt(0)?.text?.toString()
 
