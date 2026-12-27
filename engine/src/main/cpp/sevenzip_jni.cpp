@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "7zip/Archive/IArchive.h"
+#include "7zip/ICoder.h"
 #include "7zip/IPassword.h"
 #include "7zip/PropID.h"
 #include "Common/MyCom.h"
@@ -573,8 +574,12 @@ struct SourceItem {
   jlong modifiedMillis;
 };
 
-class CUpdateCallback Z7_final : public IArchiveUpdateCallback, public ICryptoGetTextPassword2, public CMyUnknownImp {
-  Z7_IFACES_IMP_UNK_2(IArchiveUpdateCallback, ICryptoGetTextPassword2)
+class CUpdateCallback Z7_final :
+    public IArchiveUpdateCallback,
+    public ICompressProgressInfo,
+    public ICryptoGetTextPassword2,
+    public CMyUnknownImp {
+  Z7_IFACES_IMP_UNK_3(IArchiveUpdateCallback, ICompressProgressInfo, ICryptoGetTextPassword2)
   Z7_IFACE_COM7_IMP(IProgress)
 
  public:
@@ -584,6 +589,7 @@ class CUpdateCallback Z7_final : public IArchiveUpdateCallback, public ICryptoGe
   jobject callback = nullptr;
   jmethodID openMethod = nullptr;
   jmethodID changedMethod = nullptr;
+  jmethodID packedMethod = nullptr;
   std::unique_ptr<ProgressSink> progress;
 };
 
@@ -594,6 +600,15 @@ Z7_COM7F_IMF(CUpdateCallback::SetTotal(UInt64 total)) {
 
 Z7_COM7F_IMF(CUpdateCallback::SetCompleted(const UInt64 *completed)) {
   return completed ? progress->Report(*completed) : S_OK;
+}
+
+// 7-Zip calls this right before SetCompleted, and counts blocks that are still in memory.
+Z7_COM7F_IMF(CUpdateCallback::SetRatioInfo(const UInt64 *, const UInt64 *outSize)) {
+  if (!outSize) return S_OK;
+  JNIEnv *env = Env();
+  if (!env) return E_FAIL;
+  env->CallVoidMethod(callback, packedMethod, static_cast<jlong>(*outSize));
+  return outcome.CaptureException(env) ? E_ABORT : S_OK;
 }
 
 Z7_COM7F_IMF(CUpdateCallback::GetUpdateItemInfo(UInt32, Int32 *newData, Int32 *newProps, UInt32 *indexInArchive)) {
@@ -1018,6 +1033,7 @@ NATIVE(jint, create)
   spec->callback = callbackRef.get();
   spec->openMethod = env->GetMethodID(type, "openInput", "(I)I");
   spec->changedMethod = env->GetMethodID(type, "onSourceChanged", "(I)V");
+  spec->packedMethod = env->GetMethodID(type, "onPacked", "(J)V");
   jmethodID progressMethod = env->GetMethodID(type, "onProgress", "(JJ)Z");
   jmethodID volumeMethod = env->GetMethodID(type, "openVolume", "(I)I");
   if (env->ExceptionCheck()) return kFailed;

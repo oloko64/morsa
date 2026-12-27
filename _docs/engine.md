@@ -16,6 +16,7 @@ Code: [`engine/src/main/java/io/github/oloko64/morsa/engine`](../engine/src/main
 - All input and output uses `ParcelFileDescriptor`. The engine takes ownership of the files it receives and closes them.
 - Files must be seekable.
 - An `ArchiveReader` is not thread-safe.
+- `ProgressListener.onPacked` gives the size of the archive so far, right before `onProgress`. See [Size while creating](#size-while-creating).
 - Errors are subclasses of `ArchiveException`. A damaged entry does not stop an extraction: it is listed in `ExtractReport.failures`.
 
 ## Which library does what
@@ -56,6 +57,18 @@ The content decides, never the file name. Names only matter for split archives a
 | Empty gzip `timestamp` option | The same input must give the same archive |
 
 libarchive only reads forward, so listing and extracting each read the archive from the start.
+
+## Size while creating
+
+The size of the output file is no use while an archive is created. With several threads, 7-Zip and xz keep finished blocks in memory, and a whole 7z can stay empty until the job is almost done.
+
+| Format | Source of `onPacked` |
+|---|---|
+| 7z, zip | `ICompressProgressInfo` on `CUpdateCallback`. 7-Zip counts the blocks in memory too, also with a password |
+| tar, gz, bz2, lz4 | The bytes that `ArchiveOutput` wrote, up to one block late |
+| xz, zst | Not reported, because their blocks are large and come late |
+
+`PackedSizeTest` checks that the reported size keeps up with the data that was read.
 
 ## Split archives
 

@@ -9,11 +9,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import android.text.format.Formatter
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import io.github.oloko64.morsa.compress.ArchiveFormat
 import io.github.oloko64.morsa.compress.Characters
 import io.github.oloko64.morsa.compress.CompressState
+import io.github.oloko64.morsa.compress.Draft
 import io.github.oloko64.morsa.compress.PasswordGenerator
 import io.github.oloko64.morsa.compress.Preset
 import io.github.oloko64.morsa.compress.Profile
@@ -262,6 +264,46 @@ class CompressFlowTest : FlowTest() {
     private fun shareOne() = share(uri("mixed.7z"))
 
     private fun shareTwo() = share(uri("mixed.7z"), uri("secret.zip"))
+
+    private val running get() = compressor.state.value as? CompressState.Running
+
+    /** Cancels, because the file is 3 GiB. */
+    private fun watch(change: (Draft) -> Draft, check: (CompressState.Running) -> Unit) {
+        share(uri("big.bin", "zeros"))
+        find(R.string.compress_title)
+        compressor.edit(change)
+        compress()
+        waitUntil { running?.let { it.pieces.done > 1 } == true }
+        check(running!!)
+        scrollTo(R.string.cancel).click()
+        find(R.string.compress_title)
+        assertEquals(emptySet<String>(), created())
+        scrollTo(R.string.cancel).click()
+        find(R.string.home_extract)
+    }
+
+    @Test
+    fun showsTheSizeOfTheArchiveOnlyWhereItIsKnown() {
+        val sizeLabel = context.getString(R.string.in_the_archive)
+        val known = listOf<(Draft) -> Draft>(
+            { it.copy(format = ArchiveFormat.SEVEN_ZIP) },
+            { it.copy(format = ArchiveFormat.SEVEN_ZIP, password = "secret", repeatedPassword = "secret") },
+        )
+        for (change in known) {
+            watch(change) {
+                scrollTo(sizeLabel)
+                scrollTo(R.string.map_help)
+                assertTrue("${it.pieces.packedBytes}", it.pieces.packedBytes!! in 1..it.originalBytes / 100)
+                assertTrue("Zeros take almost no space", it.pieces.keptOf(0) < 0.01f)
+            }
+        }
+        watch({ it.copy(format = ArchiveFormat.ZST) }) {
+            scrollTo(context.getString(R.string.read_of, Formatter.formatShortFileSize(context, it.originalBytes)))
+            assertFalse(device.hasObject(By.pkg(context.packageName).text(sizeLabel)))
+            assertNull(it.pieces.packedBytes)
+            assertEquals(1f, it.pieces.keptOf(0), 0f)
+        }
+    }
 
     @Test
     fun startsWithWhatWasUsedLastForOneFileAndForSeveral() {

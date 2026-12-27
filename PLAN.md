@@ -101,6 +101,15 @@ The Compress screen shows the format, a level preset and the password field. A *
 - The result shows the generated password until the user closes it. Typed passwords are never copied or shown there.
 - The clipboard entry is marked as sensitive. Keyboards and synced clipboards can still read it, which the app cannot prevent.
 
+### Progress map
+
+- While an archive is created, 182 squares show the work. Each one is an equal share of the data. It fills when that share is compressed, and shrinks by the space that was saved.
+- A square does not stand for a certain file, because several threads work on different places at once. No text on the screen may suggest otherwise.
+- During the check, the same squares change color.
+- For xz and zst, the compressed size is known too late. The squares then stay at full size, and the size of the archive is hidden instead of showing a wrong number.
+- The time left covers the current step only, and appears after 5 seconds and 3%.
+- Rejected: a walrus that eats the files, a zipper and a small game. They say less about the job, and a game would use the processor that the compression needs.
+
 ## Last used options
 
 - The app starts with the choices of the last archive. There are two profiles: one for a single file, and one for folders and multiple files.

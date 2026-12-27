@@ -30,6 +30,7 @@ No feature is in progress.
 - The look of the launch screen in light and dark mode.
 - How much faster automatic threads make zst and xz on a real phone.
 - The message after copying a password on Android 12L and earlier.
+- How much the progress map slows down a compression on a real phone. On an emulator with a debug build, it takes about 15% of one processor core more than the plain bar.
 - Choosing files with the system picker on Android 10, and on any real phone.
 - Encrypted RAR5 archives with the correct password. Only the detection of a wrong password is tested.
 - RAR volumes made by the original program. The samples were built by a script.
@@ -39,5 +40,6 @@ No feature is in progress.
 - Plain tar has no checksum for file contents, so damage inside a file cannot be detected.
 - In ar, lha and very old RAR sets, a missing last part cannot be noticed when the cut falls exactly between two files.
 - Self-extracting `.exe` archives and creating RAR archives are not supported.
+- The progress map does not show the size of the archive for xz and zst.
 - Links inside archives are not extracted.
 - The license list has not been reviewed by a lawyer.

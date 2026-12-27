@@ -12,7 +12,17 @@ internal sealed interface CompressState {
 
     data class Editing(val draft: Draft) : CompressState
 
-    data class Running(val name: String, val phase: Phase, val fraction: Float?, val isCancelling: Boolean) : CompressState
+    data class Running(
+        val name: String,
+        val originalBytes: Long,
+        val phase: Phase = Phase.COMPRESSING,
+        /** Of the current phase. */
+        val fraction: Float? = null,
+        val millisLeft: Long? = null,
+        /** Stays complete while the archive is checked. */
+        val pieces: PieceMap = PieceMap(),
+        val isCancelling: Boolean = false,
+    ) : CompressState
 
     data class Finished(
         val location: String,

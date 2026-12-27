@@ -11,6 +11,8 @@ Code: [`app/src/main/java/io/github/oloko64/morsa/compress`](../app/src/main/jav
 | `Preset.kt` | The two profiles and the options they remember |
 | `Sources.kt` | Lists the chosen files and folders, and copies streams that are not seekable |
 | `ArchiveOutput.kt` | Writes the archive under a temporary name and renames it |
+| `PieceMap.kt` | The squares of the progress screen: how much is done, and what each share needed |
+| `TimeLeft.kt` | Estimates the time left of one phase |
 | `MemoryEstimate.kt` | Memory needed for a choice, and automatic threads |
 
 ## Flow
@@ -36,6 +38,13 @@ Any error or cancellation deletes the output. The user returns to the same draft
 | `StagedOutput` | A cloud folder | Built in the cache, uploaded, then read back and compared |
 
 Temporary names contain `.morsa-part`. Leftovers are deleted at the next start, but only in `Download/Morsa`.
+
+## Progress
+
+- `CompressController.Updates` receives the engine calls of one phase and changes `Running` at most every 100 ms. The last call always gets through.
+- `PieceMap.advance` spreads the growth of the archive over the squares that were done since the last update. A square without any growth stays at full size, because then the size came late.
+- `Running.pieces` stays complete during the check, and `fraction` starts again. `PieceMapView` then colors the checked squares.
+- A fraction of 1 shows "Finishing…", because xz reads everything long before it is done.
 
 ## Generated passwords
 

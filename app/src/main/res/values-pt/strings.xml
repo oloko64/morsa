@@ -136,6 +136,23 @@
     <string name="memory_too_much">Usa cerca de %1$s de memória, mais do que este telefone tem livre. Reduza o nível, o dicionário ou as threads.</string>
     <string name="compressing">Compactando…</string>
     <string name="verifying">Conferindo o arquivo…</string>
+    <string name="map_help">Cada quadrado é uma parte igual dos seus arquivos. Quanto menor ele fica, mais espaço foi economizado.</string>
+    <string name="read_of">lidos de %1$s</string>
+    <string name="checked_of">conferidos de %1$s</string>
+    <string name="in_the_archive">no arquivo criado</string>
+    <string name="time_estimating">Estimando o tempo…</string>
+    <string name="time_under_a_minute">Falta menos de um minuto</string>
+    <plurals name="minutes_left">
+        <item quantity="one">Falta cerca de %1$d minuto</item>
+        <item quantity="many">Faltam cerca de %1$d minutos</item>
+        <item quantity="other">Faltam cerca de %1$d minutos</item>
+    </plurals>
+    <plurals name="hours_left">
+        <item quantity="one">Falta cerca de %1$d hora</item>
+        <item quantity="many">Faltam cerca de %1$d horas</item>
+        <item quantity="other">Faltam cerca de %1$d horas</item>
+    </plurals>
+    <string name="finishing">Finalizando…</string>
     <string name="compressing_title">Compactando %1$s</string>
     <string name="verifying_title">Conferindo %1$s</string>
     <string name="compressed_title">Arquivo criado</string>

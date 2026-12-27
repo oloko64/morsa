@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,6 +67,8 @@ import io.github.oloko64.morsa.engine.MIB
 import io.github.oloko64.morsa.engine.SevenZipOptions
 import io.github.oloko64.morsa.engine.ZipEncryption
 import io.github.oloko64.morsa.engine.ZipOptions
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 private const val SOURCES_SHOWN = 5
 
@@ -424,8 +430,35 @@ private fun MemoryNote(draft: Draft, processors: Int, verdict: MemoryVerdict) {
 
 @Composable
 internal fun CompressRunningScreen(state: CompressState.Running, onCancel: () -> Unit) = ScreenColumn {
-    Title(stringResource(if (state.phase == Phase.COMPRESSING) R.string.compressing else R.string.verifying))
+    val isChecking = state.phase == Phase.VERIFYING
+    val fraction = state.fraction ?: 0f
+    val packed = state.pieces.packedBytes
+    Title(stringResource(if (isChecking) R.string.verifying else R.string.compressing))
     Supporting(state.name)
+    PieceMapView(state.pieces, if (isChecking) fraction else null)
+    if (packed != null) {
+        Text(
+            stringResource(R.string.map_help),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+        NumberCard(
+            formatSize((state.originalBytes * fraction.toDouble()).toLong()),
+            stringResource(if (isChecking) R.string.checked_of else R.string.read_of, formatSize(state.originalBytes)),
+        )
+        if (packed != null) NumberCard(formatSize(packed), stringResource(R.string.in_the_archive))
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(R.string.percent, (fraction * 100).toInt()), fontWeight = FontWeight.Bold)
+        Text(
+            timeLeft(state),
+            Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+        )
+    }
     Progress(state.fraction)
     Actions {
         SideButton(
@@ -434,6 +467,31 @@ internal fun CompressRunningScreen(state: CompressState.Running, onCancel: () ->
             Modifier.weight(1f),
             enabled = !state.isCancelling,
         )
+    }
+}
+
+@Composable
+private fun RowScope.NumberCard(number: String, label: String) = Card(
+    Modifier.weight(1f).fillMaxHeight(),
+    shape = MaterialTheme.shapes.large,
+    colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceBright),
+) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(number, style = MaterialTheme.typography.titleLargeEmphasized)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun timeLeft(state: CompressState.Running): String {
+    // Some formats read everything before they finish writing.
+    if (state.fraction == 1f) return stringResource(R.string.finishing)
+    val minutes = ceil((state.millisLeft ?: return stringResource(R.string.time_estimating)) / 60_000.0).toInt()
+    val hours = (minutes / 60.0).roundToInt()
+    return when {
+        minutes <= 1 -> stringResource(R.string.time_under_a_minute)
+        minutes < 90 -> pluralStringResource(R.plurals.minutes_left, minutes, minutes)
+        else -> pluralStringResource(R.plurals.hours_left, hours, hours)
     }
 }
 

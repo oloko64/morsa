@@ -21,6 +21,7 @@ To run one class or test, add its full name:
 | `EntryPathTest`, `VolumeNamesTest` | Safe paths, and names of split archives |
 | `CompressRulesTest` | Stored options, profiles, memory estimates and threads |
 | `PasswordGeneratorTest` | Characters, length and strength of generated passwords, and when they are copied |
+| `PieceMapTest` | Squares of the progress screen, and the time left |
 | `ExtractRulesTest`, `ArchiveTreeTest` | Output folder, names, size limits and the viewer tree |
 | `ProfilesMigrationTest` | Defaults of older versions |
 | `ComponentTest` | Licenses and versions of the About screen |
@@ -35,6 +36,7 @@ These are in [`engine/src/androidTest`](../engine/src/androidTest/java/io/github
 | `IntegrityTest`, `LargeFileTest` | Boundary sizes, names, many files, changing sources and files above 4 GiB |
 | `CorruptionTest`, `VerifierTest` | Damage is always reported |
 | `SafetyTest` | Unsafe paths, limits, cancelling and invalid options |
+| `PackedSizeTest` | The size that is reported while an archive is created |
 | `SplitTest` | Split archives, including sets made by other programs |
 | `FixtureTest` | Sample archives of the formats that Morsa only extracts |
 | `InteropTest` | Exports archives for the desktop check |
@@ -48,7 +50,7 @@ These are in [`app/src/androidTest`](../app/src/androidTest/java/io/github/oloko
 | Class | Covers |
 |---|---|
 | `ExtractFlowTest`, `ViewerFlowTest`, `SplitFlowTest` | Extracting, the viewer and split archives |
-| `CompressFlowTest` | Creating, checking, generated passwords, last used options and cancelling |
+| `CompressFlowTest` | Creating, checking, progress, generated passwords, last used options and cancelling |
 | `OfferedOptionsTest` | Every option offered on screen works in the engine |
 | `ThemeFlowTest`, `AboutFlowTest` | Theme setting and licenses |
 

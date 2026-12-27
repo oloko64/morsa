@@ -15,6 +15,7 @@ internal object SevenZipNative {
         fun openVolume(index: Int): Int
         fun openInput(index: Int): Int
         fun onSourceChanged(index: Int)
+        fun onPacked(bytes: Long)
         fun onProgress(completed: Long, total: Long): Boolean
     }
 

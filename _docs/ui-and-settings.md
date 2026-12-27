@@ -8,6 +8,7 @@ The UI uses Jetpack Compose and Material 3 Expressive. The screens are in [`ui/`
 |---|---|
 | `HomeScreen.kt` | Home, and the question about which file app to use |
 | `CompressScreens.kt` | Collecting, options, password generator, progress, result and failure |
+| `PieceMapView.kt` | The squares of the progress screen |
 | `OptionsForm.kt` | Level and advanced options |
 | `Controls.kt` | The controls that all screens share |
 | `ExtractScreens.kt` | Opening, password, missing parts, ready, progress, result and failure |
@@ -27,6 +28,8 @@ Use these from `Controls.kt` instead of the Material components, so that all scr
 | `Actions` with `SideButton` and `MainButton` | The buttons at the end of a screen. The main one is last and wider |
 | `DividedButton` | One button divided in the middle, for two ways to do the same thing |
 | `WideButton`, `PlainButton` | Less important actions |
+
+`PieceMapView` draws the squares that are changing apart from the others. Drawing all of them for each frame would take time away from the compression.
 
 The viewer draws its own rows, because its list can be too long for a `Group`.
 

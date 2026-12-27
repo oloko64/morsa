@@ -81,9 +81,19 @@ internal object LibarchiveWriter {
                     throw NativeException(Archive.ERRNO_FATAL, e.message, e)
                 }
             }, null)
-            writeItems(archive, items, progress)
+            // xz and zstd compress large blocks in the background, so their output comes much later than the input.
+            val isPackedKnown = compression !is StreamCompression.Xz && compression !is StreamCompression.Zstd
+            val total = items.sumOf { if (it.isDirectory) 0 else it.size }
+            fun report(completed: Long): Boolean {
+                if (isPackedKnown) progress.onPacked(output.written)
+                return progress.onProgress(completed, total)
+            }
+            writeItems(archive, items, ::report)
+            report(total)
             Archive.writeClose(archive)
             finished = true
+            // Closing wrote the last block.
+            report(total)
         } catch (e: NativeException) {
             throw when (val cause = failure) {
                 null -> ArchiveException.Failed(e.message ?: "libarchive failed", e)
@@ -106,8 +116,7 @@ internal object LibarchiveWriter {
         }
     }
 
-    private fun writeItems(archive: Long, items: List<SourceItem>, progress: ProgressListener) {
-        val total = items.sumOf { if (it.isDirectory) 0 else it.size }
+    private fun writeItems(archive: Long, items: List<SourceItem>, report: (completed: Long) -> Boolean) {
         val buffer = ByteBuffer.allocateDirect(BUFFER_SIZE)
         var completed = 0L
         for (item in items) {
@@ -116,7 +125,7 @@ internal object LibarchiveWriter {
             var remaining = item.size
             item.open().use { input ->
                 while (remaining > 0) {
-                    if (!progress.onProgress(completed, total)) throw ArchiveException.Cancelled()
+                    if (!report(completed)) throw ArchiveException.Cancelled()
                     buffer.clear().limit(minOf(remaining, BUFFER_SIZE.toLong()).toInt())
                     val count = Os.read(input.fileDescriptor, buffer)
                     if (count <= 0) throw ArchiveException.SourceChanged(item.path)
@@ -128,7 +137,6 @@ internal object LibarchiveWriter {
                 requireEnd(input, item)
             }
         }
-        progress.onProgress(completed, total)
     }
 
     private fun writeHeader(archive: Long, item: SourceItem) {

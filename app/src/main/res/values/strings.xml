@@ -154,6 +154,21 @@
     <string name="memory_too_much">Needs about %1$s of memory, which this phone does not have free. Lower the level, dictionary or threads.</string>
     <string name="compressing">Compressing…</string>
     <string name="verifying">Checking the archive…</string>
+    <string name="map_help">Each square is an equal share of your files. The smaller it gets, the more space was saved.</string>
+    <string name="read_of">read of %1$s</string>
+    <string name="checked_of">checked of %1$s</string>
+    <string name="in_the_archive">in the archive</string>
+    <string name="time_estimating">Estimating the time…</string>
+    <string name="time_under_a_minute">Less than a minute left</string>
+    <plurals name="minutes_left">
+        <item quantity="one">About %1$d minute left</item>
+        <item quantity="other">About %1$d minutes left</item>
+    </plurals>
+    <plurals name="hours_left">
+        <item quantity="one">About %1$d hour left</item>
+        <item quantity="other">About %1$d hours left</item>
+    </plurals>
+    <string name="finishing">Finishing…</string>
     <string name="compressing_title">Compressing %1$s</string>
     <string name="verifying_title">Checking %1$s</string>
     <string name="compressed_title">Archive created</string>
