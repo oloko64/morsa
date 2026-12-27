@@ -9,11 +9,18 @@
 
 *Morsa* is Portuguese for both "walrus" and "vise", the tool that squeezes things.
 
+## Screenshots
+
+| Home | New archive |
+|:---:|:---:|
+| <img src="design/screenshots/home.png" width="280" alt="Home screen with buttons to extract an archive, compress files or compress a folder"> | <img src="design/screenshots/compress.png" width="280" alt="New archive screen with the chosen files, the name, format and level, and a button to generate a password"> |
+
 ## Features
 
 - **Many formats:** create 7z, zip, tar and compressed tar archives, and extract those plus RAR, ISO, CAB and more.
 - **Detailed options:** choose the method, level, dictionary size, solid blocks and threads, depending on the format.
 - **Strong encryption:** AES-256 for 7z and zip, with optional header encryption in 7z to hide file names.
+- **Password generator:** create a password as strong as the AES-256 key with one tap, and copy it.
 - **Remembers your choices:** Morsa starts with the format and options you used last, separately for single files and for folders or multiple files. Passwords are never saved.
 - **Archive viewer:** look inside an archive and extract only what you need.
 - **Split archives:** create numbered parts of any size, and open numbered parts, RAR volumes and `.z01` zip sets.
@@ -37,7 +44,7 @@ Creating RAR archives is not possible because the format is proprietary.
 
 ## Technology
 
-- Kotlin, Jetpack Compose and Material 3
+- Kotlin, Jetpack Compose and Material 3 Expressive
 - Android 10 (API 29) or later
 - [7-Zip](https://github.com/ip7z/7zip) for 7z, zip, RAR and XAR
 - [libarchive](https://github.com/libarchive/libarchive), through [libarchive-android](https://github.com/zhanghai/libarchive-android), for the other formats

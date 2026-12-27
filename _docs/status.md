@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-27, at commit `ce3e189`.
+Last updated: 2026-12-27, at commit `eb8a4fc`.
 
 ## Done
 
@@ -12,6 +12,8 @@ All six steps of the [plan](../PLAN.md#steps) are complete. These were added aft
 | `a2195b2` | gzip archives no longer contain their creation time, so the same input gives the same archive |
 | `25a750e` | Last used options in two profiles, and automatic threads for zst and xz |
 | `ce3e189` | Theme setting: system, light or dark |
+| `2b2aab0` | Every screen uses Material 3 Expressive |
+| `eb8a4fc` | Password generator for new archives |
 
 The first release, [v0.1.8](https://github.com/oloko64/morsa/releases/tag/v0.1.8), was built from `ce3e189`. Its [CI run](https://github.com/oloko64/morsa/actions/runs/52133697814) passed on all three emulators.
 
@@ -27,6 +29,7 @@ No feature is in progress.
 
 - The look of the launch screen in light and dark mode.
 - How much faster automatic threads make zst and xz on a real phone.
+- The message after copying a password on Android 12L and earlier.
 - Choosing files with the system picker on Android 10, and on any real phone.
 - Encrypted RAR5 archives with the correct password. Only the detection of a wrong password is tested.
 - RAR volumes made by the original program. The samples were built by a script.
