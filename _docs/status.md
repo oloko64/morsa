@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-27, at commit `7684414`.
+Last updated: 2026-12-27, at commit `fb6cecc`.
 
 ## Done
 
@@ -15,6 +15,7 @@ All six steps of the [plan](../PLAN.md#steps) are complete. These were added aft
 | `2b2aab0` | Every screen uses Material 3 Expressive |
 | `eb8a4fc` | Password generator for new archives |
 | `7684414` | Map of squares, archive size and time left while an archive is created |
+| `fb6cecc` | Color setting: wallpaper or one of seven palettes |
 
 The first release, [v0.1.8](https://github.com/oloko64/morsa/releases/tag/v0.1.8), was built from `ce3e189`. Its [CI run](https://github.com/oloko64/morsa/actions/runs/52133697814) passed on all three emulators.
 
