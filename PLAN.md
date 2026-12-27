@@ -60,7 +60,7 @@ Out of scope: creating RAR archives (proprietary format) and rare formats such a
 
 ## Compression options
 
-The Compress screen shows the format, a level preset and the password field. An **Advanced** section holds everything else. Only options valid for the selected format and method are shown.
+The Compress screen shows the format, a level preset and the password field. A **Show more options** button opens everything else. Only options valid for the selected format and method are shown.
 
 | Format | Options | Initial default |
 |---|---|---|
@@ -91,6 +91,16 @@ The Compress screen shows the format, a level preset and the password field. An 
 - ZipCrypto is weak. It is offered only for compatibility and carries a warning.
 - Encrypted 7z, zip and RAR archives can be extracted, including those with encrypted headers.
 
+### Password generator
+
+- **Generate password** creates 44 characters from letters and numbers without `0 O 1 l I`. This gives 256 bits, as much as the AES-256 key, so a longer password adds nothing. For zip, more than 64 characters would even be weaker.
+- The user can choose letters, numbers and symbols, and create new passwords until one fits. At least one kind stays chosen. Without letters, the app says that the password is weaker.
+- The choice is not saved, so a weaker one never carries over to the next archive.
+- Nothing is generated without a tap. Otherwise users who do not want a password would get archives that they cannot open.
+- **Copy** copies the password. If the user does not tap it, **Compress** does the same. New passwords are not copied by themselves, because the clipboard history would collect passwords that no archive uses.
+- The result shows the generated password until the user closes it. Typed passwords are never copied or shown there.
+- The clipboard entry is marked as sensitive. Keyboards and synced clipboards can still read it, which the app cannot prevent.
+
 ## Last used options
 
 - The app starts with the choices of the last archive. There are two profiles: one for a single file, and one for folders and multiple files.
@@ -107,7 +117,7 @@ The Compress screen shows the format, a level preset and the password field. An 
 
 | Area | Choice |
 |---|---|
-| Language and UI | Kotlin, Jetpack Compose, Material 3 |
+| Language and UI | Kotlin, Jetpack Compose, Material 3 Expressive |
 | Minimum version | Android 10 (API 29) |
 | Engine for 7z, zip, RAR and XAR | Official [7-Zip](https://github.com/ip7z/7zip) source, 26.06, built with the NDK and called through a small JNI layer |
 | Engine for all other formats | [libarchive-android](https://github.com/zhanghai/libarchive-android) 1.1.7, Apache-2.0 |
@@ -195,8 +205,8 @@ Releases are signed with one permanent key, stored in the repository secrets. `s
 | The bundled libarchive misses some damage | The engine verifies gzip checksums itself and always reads compressed archives to the end. The damage tests run on every change |
 | The signing key is lost | Keep a backup outside GitHub |
 | Large dictionaries exhaust memory | Estimate memory before starting, and limit choices to what the phone can handle |
-| Too many options confuse casual users | Keep them in the Advanced section, with working defaults |
-| A forgotten password makes an archive unrecoverable | Ask for the password twice, with a show button |
+| Too many options confuse casual users | Keep them behind **Show more options**, with working defaults |
+| A forgotten password makes an archive unrecoverable | Ask for a typed password twice, with a show button. Copy a generated password, and show it again with the result |
 | Malicious archives write outside the destination | Reject absolute paths, `../` paths and unsafe symlinks |
 | Decompression bombs fill the storage | Stop when the extracted size or ratio becomes suspicious, and check free space |
 | Some apps share streams that are not seekable, which 7z needs | Copy the input to cache first |

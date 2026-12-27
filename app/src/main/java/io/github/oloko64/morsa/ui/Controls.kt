@@ -208,8 +208,15 @@ internal fun WideButton(text: String, onClick: () -> Unit, @DrawableRes icon: In
 ) { ButtonLabel(text, icon) }
 
 @Composable
-internal fun PlainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
-    TextButton(onClick, ButtonDefaults.shapes(), modifier.heightIn(min = 48.dp), enabled) { Text(text) }
+internal fun PlainButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    color: Color = MaterialTheme.colorScheme.primary,
+) = TextButton(
+    onClick, ButtonDefaults.shapes(), modifier.heightIn(min = 48.dp), enabled, ButtonDefaults.textButtonColors(contentColor = color),
+) { Text(text) }
 
 /** One button divided in the middle, for two ways to do the same thing. */
 @Composable

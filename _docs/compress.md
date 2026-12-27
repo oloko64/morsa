@@ -7,6 +7,7 @@ Code: [`app/src/main/java/io/github/oloko64/morsa/compress`](../app/src/main/jav
 | `CompressController.kt` | Runs the job and owns the state |
 | `CompressState.kt` | States, problems and the `Draft` that the user edits |
 | `ArchiveFormat.kt` | Formats, the values offered on screen (`Choices`) and their storage as text (`OptionsCodec`) |
+| `PasswordGenerator.kt` | Random passwords from the chosen kinds of characters |
 | `Preset.kt` | The two profiles and the options they remember |
 | `Sources.kt` | Lists the chosen files and folders, and copies streams that are not seekable |
 | `ArchiveOutput.kt` | Writes the archive under a temporary name and renames it |
@@ -35,6 +36,14 @@ Any error or cancellation deletes the output. The user returns to the same draft
 | `StagedOutput` | A cloud folder | Built in the cache, uploaded, then read back and compared |
 
 Temporary names contain `.morsa-part`. Leftovers are deleted at the next start, but only in `Download/Morsa`.
+
+## Generated passwords
+
+- `Draft.generatedFrom` holds the chosen kinds of characters. It is null for a typed password. `withGeneratedPassword` sets both password fields, so the usual checks keep working.
+- `Draft.passwordToCopy` is the password that **Compress** still has to copy. It is null for typed passwords, copied ones, and formats without encryption.
+- `Finished.generatedPassword` keeps the password for the result screen until it is closed.
+- `Draft` and `Finished` override `toString()`, so the password does not reach a log.
+- `copySecret` in [`Clipboard.kt`](../app/src/main/java/io/github/oloko64/morsa/Clipboard.kt) marks the copied text as sensitive. Android 13 and later confirm a copy themselves, and older versions get a message from the app.
 
 ## Last used options
 

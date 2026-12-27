@@ -194,6 +194,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun copyPassword(password: String) {
+        copySecret(getString(R.string.password_label), password)
+        compressor.edit { if (it.password == password) it.copy(isPasswordCopied = true) else it }
+        // Later versions confirm every copy themselves.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) toast(R.string.password_on_clipboard)
+    }
+
     private fun startJob() {
         if (compressor.state.value is CompressState.Editing) compressor.start() else extractor.start(selection = extractor.selectedEntries())
     }
@@ -309,12 +316,22 @@ class MainActivity : ComponentActivity() {
                     remove = compressor::remove,
                     chooseFolder = { launch { pickCompressFolder.launch(null) } },
                     resetOptions = compressor::resetOptions,
-                    start = ::startWithPermissions,
+                    copyPassword = ::copyPassword,
+                    start = {
+                        // The screen can be a frame behind, and the archive uses the latest password.
+                        (compressor.state.value as? CompressState.Editing)?.draft?.passwordToCopy?.let(::copyPassword)
+                        startWithPermissions()
+                    },
                     close = compressor::close,
                 ),
             )
             is CompressState.Running -> CompressRunningScreen(state, compressor::cancel)
-            is CompressState.Finished -> CompressFinishedScreen(state, { openFolder(state.viewIntent) }, compressor::close)
+            is CompressState.Finished -> CompressFinishedScreen(
+                state = state,
+                onCopyPassword = ::copyPassword,
+                onOpenFolder = { openFolder(state.viewIntent) },
+                onClose = compressor::close,
+            )
             is CompressState.Failed -> CompressFailedScreen(state, compressor::backToOptions, compressor::close)
         }
     }

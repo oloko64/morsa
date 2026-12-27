@@ -2,17 +2,35 @@
 
 ## Screens
 
-The UI uses Jetpack Compose and Material 3. The screens are in [`ui/`](../app/src/main/java/io/github/oloko64/morsa/ui) and receive a state and callbacks.
+The UI uses Jetpack Compose and Material 3 Expressive. The screens are in [`ui/`](../app/src/main/java/io/github/oloko64/morsa/ui) and receive a state and callbacks.
 
 | File | Screens |
 |---|---|
 | `HomeScreen.kt` | Home, and the question about which file app to use |
-| `CompressScreens.kt` | Collecting, options, progress, result and failure |
-| `OptionsForm.kt` | Level and advanced options, and the shared controls `Choice` and `SwitchRow` |
+| `CompressScreens.kt` | Collecting, options, password generator, progress, result and failure |
+| `OptionsForm.kt` | Level and advanced options |
+| `Controls.kt` | The controls that all screens share |
 | `ExtractScreens.kt` | Opening, password, missing parts, ready, progress, result and failure |
 | `ViewerScreen.kt` | Contents of an archive |
 | `SettingsScreen.kt`, `AboutScreen.kt` | Settings and licenses |
-| `Theme.kt` | Colors. Android 12 and later use the colors of the wallpaper |
+| `Theme.kt` | Colors and motion. Android 12 and later use the colors of the wallpaper |
+
+### Shared controls
+
+Use these from `Controls.kt` instead of the Material components, so that all screens look the same:
+
+| Control | Use |
+|---|---|
+| `ScreenColumn`, `Title`, `SectionTitle`, `Supporting` | The page and its texts |
+| `Group` | Rows that belong together, shown as one block. It rounds the outer corners |
+| `GroupRow`, `SwitchRow`, `FolderRow`, `Choice` | Rows inside a `Group`. Text fields there use `rowFieldColors` |
+| `Actions` with `SideButton` and `MainButton` | The buttons at the end of a screen. The main one is last and wider |
+| `DividedButton` | One button divided in the middle, for two ways to do the same thing |
+| `WideButton`, `PlainButton` | Less important actions |
+
+The viewer draws its own rows, because its list can be too long for a `Group`.
+
+`LoadingIndicator` and the conversion of `MaterialShapes` to a Compose shape are still experimental in Material 3 1.5.0. `scalloped` replaces the latter.
 
 ## Settings
 

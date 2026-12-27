@@ -222,6 +222,7 @@ internal class CompressController(private val context: Context, private val sett
             archiveBytes = committed.bytes,
             isVerified = draft.verify,
             viewIntent = committed.viewIntent,
+            generatedPassword = password.takeIf { draft.generatedFrom != null },
         )
     }
 

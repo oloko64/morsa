@@ -4,11 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,11 +39,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.oloko64.morsa.R
 import io.github.oloko64.morsa.compress.ArchiveFormat
+import io.github.oloko64.morsa.compress.Characters
 import io.github.oloko64.morsa.compress.CompressProblem
 import io.github.oloko64.morsa.compress.CompressState
 import io.github.oloko64.morsa.compress.Draft
@@ -57,6 +73,7 @@ internal class CompressActions(
     val remove: (Source) -> Unit,
     val chooseFolder: () -> Unit,
     val resetOptions: () -> Unit,
+    val copyPassword: (String) -> Unit,
     val start: () -> Unit,
     val close: () -> Unit,
 )
@@ -174,17 +191,31 @@ private fun PasswordFields(draft: Draft, problem: String?, actions: CompressActi
     var visible by rememberSaveable { mutableStateOf(false) }
     val isWrong = !problem.isNullOrEmpty()
     val hasPassword = draft.password.isNotEmpty() || draft.repeatedPassword.isNotEmpty()
-    Group {
-        PasswordField(R.string.password_optional, draft.password, visible, isWrong, { visible = !visible }) { text ->
-            actions.edit { it.copy(password = text) }
-        }
-        if (hasPassword) {
-            PasswordField(R.string.password_repeat, draft.repeatedPassword, visible, isWrong, null, problem) { text ->
-                actions.edit { it.copy(repeatedPassword = text) }
+    if (draft.generatedFrom != null) {
+        GeneratedPassword(draft, draft.generatedFrom, actions)
+    } else {
+        // A field that is about to disappear must not replace the password that was just generated.
+        fun type(change: (Draft) -> Draft) = actions.edit { if (it.generatedFrom == null) change(it) else it }
+        Group {
+            PasswordField(R.string.password_optional, draft.password, visible, isWrong, { visible = !visible }) { text ->
+                type { it.copy(password = text) }
+            }
+            if (hasPassword) {
+                PasswordField(R.string.password_repeat, draft.repeatedPassword, visible, isWrong, null, problem) { text ->
+                    type { it.copy(repeatedPassword = text) }
+                }
             }
         }
     }
-    if (!hasPassword) return
+    if (!hasPassword) {
+        SideButton(
+            stringResource(R.string.password_generate),
+            { actions.edit { it.withGeneratedPassword() } },
+            Modifier.fillMaxWidth(),
+            icon = R.drawable.ic_key,
+        )
+        return
+    }
     when (val options = draft.currentOptions) {
         is SevenZipOptions -> Group {
             SwitchRow(
@@ -214,6 +245,77 @@ private fun PasswordFields(draft: Draft, problem: String?, actions: CompressActi
         else -> Unit
     }
     Supporting(stringResource(R.string.password_lost))
+}
+
+@Composable
+private fun PasswordCard(content: @Composable ColumnScope.() -> Unit) = Card(
+    Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.extraLarge,
+    colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer),
+) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) }
+
+@Composable
+private fun PasswordText(password: String) =
+    Text(password, fontFamily = FontFamily.Monospace, fontSize = 20.sp, lineHeight = 28.sp)
+
+@Composable
+private fun GeneratedPassword(draft: Draft, from: Set<Characters>, actions: CompressActions) = PasswordCard {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.password_generated),
+            Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleMediumEmphasized,
+        )
+        PlainButton(
+            stringResource(R.string.password_remove),
+            { actions.edit(Draft::withoutPassword) },
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+    PasswordText(draft.password)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Characters.entries.forEach { kind ->
+            val isChosen = kind in from
+            // Without any characters there would be no password.
+            val isEnabled = from != setOf(kind)
+            Row(
+                Modifier.heightIn(min = 48.dp).toggleable(isChosen, isEnabled, Role.Checkbox) { chosen ->
+                    actions.edit { it.withGeneratedPassword(if (chosen) from + kind else from - kind) }
+                },
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(isChosen, onCheckedChange = null, enabled = isEnabled)
+                Text(
+                    stringResource(
+                        when (kind) {
+                            Characters.LETTERS -> R.string.characters_letters
+                            Characters.NUMBERS -> R.string.characters_numbers
+                            Characters.SYMBOLS -> R.string.characters_symbols
+                        },
+                    ),
+                )
+            }
+        }
+    }
+    if (Characters.LETTERS !in from) Text(stringResource(R.string.password_weaker), style = MaterialTheme.typography.bodyMedium)
+    Actions {
+        MainButton(
+            stringResource(if (draft.isPasswordCopied) R.string.password_copied else R.string.password_copy),
+            { actions.copyPassword(draft.password) },
+            Modifier.weight(1f).fillMaxHeight(),
+            icon = if (draft.isPasswordCopied) R.drawable.ic_check else null,
+        )
+        SideButton(
+            stringResource(R.string.password_new),
+            { actions.edit { it.withGeneratedPassword(from) } },
+            Modifier.weight(1f).fillMaxHeight(),
+        )
+    }
+    Text(
+        stringResource(if (draft.isPasswordCopied) R.string.password_keep_safe else R.string.password_will_copy),
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @Composable
@@ -336,7 +438,12 @@ internal fun CompressRunningScreen(state: CompressState.Running, onCancel: () ->
 }
 
 @Composable
-internal fun CompressFinishedScreen(state: CompressState.Finished, onOpenFolder: () -> Unit, onClose: () -> Unit) = ScreenColumn {
+internal fun CompressFinishedScreen(
+    state: CompressState.Finished,
+    onCopyPassword: (String) -> Unit,
+    onOpenFolder: () -> Unit,
+    onClose: () -> Unit,
+) = ScreenColumn {
     Box(
         Modifier.align(Alignment.CenterHorizontally).size(128.dp).clip(scalloped).background(MaterialTheme.colorScheme.primary),
         Alignment.Center,
@@ -350,6 +457,18 @@ internal fun CompressFinishedScreen(state: CompressState.Finished, onOpenFolder:
         )
         GroupRow(stringResource(R.string.compressed_size, formatSize(state.originalBytes), formatSize(state.archiveBytes)), below = files)
         GroupRow(stringResource(if (state.isVerified) R.string.verified else R.string.not_verified))
+    }
+    state.generatedPassword?.let { password ->
+        PasswordCard {
+            Text(
+                stringResource(R.string.password_save_title),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMediumEmphasized,
+            )
+            PasswordText(password)
+            Text(stringResource(R.string.password_save_message), style = MaterialTheme.typography.bodyMedium)
+            MainButton(stringResource(R.string.password_copy_again), { onCopyPassword(password) }, Modifier.fillMaxWidth())
+        }
     }
     Actions {
         SideButton(stringResource(R.string.done), onClose, Modifier.weight(1f))
