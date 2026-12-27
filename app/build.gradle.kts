@@ -20,7 +20,7 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = buildNumber
-        versionName = "0.1.$buildNumber"
+        versionName = providers.environmentVariable("MORSA_VERSION").orNull ?: "dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")

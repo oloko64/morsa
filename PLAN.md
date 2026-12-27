@@ -209,8 +209,8 @@ GitHub Actions runs on every push to every branch, including main, and on pull r
 
 Every push or merge to main then publishes a release, but only when all checks pass:
 
-- The version is `0.1.N`, where N is the number of the CI run. It always increases, but numbers can be skipped because runs on other branches also count.
-- The job builds and verifies a signed APK, creates the tag `v0.1.N`, and publishes a GitHub release with the APK and its SHA-256 checksum.
+- The version is `0.2.N`. It starts at `0.2.0` and increases by one with every release. The number that Android uses to recognize an update is the number of the CI run.
+- The job builds and verifies a signed APK, creates the tag `v0.2.N`, and publishes a GitHub release with the APK and its SHA-256 checksum.
 
 Releases are signed with one permanent key, stored in the repository secrets. `scripts/setup-signing.sh` creates it once. Without that key, Android refuses to update installed copies, so the key and its password need a backup outside GitHub.
 

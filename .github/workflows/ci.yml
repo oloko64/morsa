@@ -106,7 +106,7 @@ jobs:
       contents: write
     env:
       MORSA_BUILD_NUMBER: ${{ github.run_number }}
-      TAG: v0.1.${{ github.run_number }}
+      VERSION_SERIES: "0.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,6 +115,13 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Choose the next version
+        run: |
+          set -o pipefail
+          last=$(git ls-remote --tags --refs origin "v$VERSION_SERIES.*" | sed 's/.*\.//' | sort -n | tail -1)
+          version="$VERSION_SERIES.$((${last:--1} + 1))"
+          echo "MORSA_VERSION=$version" >>"$GITHUB_ENV"
+          echo "TAG=v$version" >>"$GITHUB_ENV"
       - name: Build the signed APK
         env:
           KEYSTORE_BASE64: ${{ secrets.MORSA_KEYSTORE_BASE64 }}

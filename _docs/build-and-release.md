@@ -32,9 +32,11 @@ A run takes about 20 minutes, including the release. Failed jobs upload their re
 > [!WARNING]
 > Every push or merge to `main` that passes CI publishes a public release. This includes changes that only affect documentation.
 
-- The version is `0.1.N`, where `N` is the number of the CI run. Numbers are skipped, because runs on other branches also count.
-- The job creates the tag `v0.1.N` and a GitHub release with the signed APK and its SHA-256 checksum.
-- Local builds have version `0.1.1`.
+- The version is `0.2.N`. The first release is `0.2.0`, and every later one is one higher than the highest `v0.2.N` tag.
+- To start a new series such as `0.3`, change `VERSION_SERIES` in the workflow. The next release is then `0.3.0`.
+- Android compares the `versionCode`, not this version. It is the number of the CI run, so it always increases.
+- The job creates the tag `v0.2.N` and a GitHub release with the signed APK and its SHA-256 checksum.
+- Local builds have the version `dev`.
 
 ## Signing
 
