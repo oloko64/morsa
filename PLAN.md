@@ -204,7 +204,7 @@ Results on the Android 16 x86_64 emulator and on a Galaxy S20+ (Android 13, arm6
 - Extraction passes for RAR4, RAR5, ISO, CAB, LHA, CPIO, XAR, AR/DEB and RPM samples.
 - Encrypted RAR4 with encrypted headers extracts. For RAR5, only wrong-password detection was tested, because no sample with a known password was available.
 - Unsafe paths, links, size limits, cancellation and damaged files are covered by tests.
-- Neither device uses 16 KB memory pages. The libraries are aligned for them, but have not run on such a device.
+- Neither device uses 16 KB memory pages. The engine tests later passed on an emulator that does, in GitHub Actions.
 
 ### 2. Extract (done)
 
@@ -229,7 +229,7 @@ Decisions made while building it:
 Results:
 
 - Screen tests open archives as another app would, go through the real screens and check the extracted files. They cover sharing, passwords, name conflicts, working in the background, cancelling, unsafe and incomplete archives, and opening the result in the system file app.
-- On the Android 16 emulator all of them pass, including choosing an archive and a folder in the system picker. The background and cancel test needs 4 GB of free space and is skipped there.
+- On the Android 16 emulator all of them pass, including choosing an archive and a folder in the system picker. The background and cancel test needs 4 GB of free space and is skipped there. It passes in GitHub Actions on Android 10 and 16.
 - On the Galaxy S20+ (Android 13), the background and cancel test passed before the data safety work was merged. The screen tests have not been repeated there since. All 252 engine tests pass there on the merged code.
 - The picker test needs Android 11 or later, so picking on Android 10 is not tested.
 

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Process
 import android.provider.DocumentsContract
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -124,7 +125,7 @@ class ExtractFlowTest {
 
     @Test
     fun opensTheFolderInTheSystemFileApp() {
-        val systemApp = device.executeShellCommand("pm list packages --user current documentsui").lines()
+        val systemApp = device.executeShellCommand("pm list packages --user ${Process.myUid() / 100_000} documentsui").lines()
             .map { it.removePrefix("package:").trim() }.first { it.endsWith(".documentsui") && ".overlay." !in it }
         // It would otherwise show the deleted folder of an earlier run.
         if (isEmulator) device.executeShellCommand("am force-stop $systemApp")
@@ -154,11 +155,9 @@ class ExtractFlowTest {
         try {
             archive.outputStream().use { instrumentation.context.assets.open("mixed.7z").copyTo(it) }
             find("Choose archive").click()
-            openDownloads()
-            tap(By.text(archive.name))
+            tapInDownloads(archive.name)
             find("Change").click()
-            openDownloads()
-            tap(By.text(folder.name))
+            tapInDownloads(folder.name)
             tap(By.text(Pattern.compile("use this folder", Pattern.CASE_INSENSITIVE)))
             tap(By.text(Pattern.compile("allow", Pattern.CASE_INSENSITIVE)))
             find("Download/morsa-picked")
@@ -190,24 +189,44 @@ class ExtractFlowTest {
     private fun pickedTree() =
         DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", "primary:Download/morsa-picked")
 
-    private fun tap(selector: BySelector) {
-        var tapped = false
-        waitUntil {
-            try {
-                device.findObject(selector)?.click()?.also { tapped = true }
-            } catch (_: StaleObjectException) {
-                // The list was redrawn between finding and tapping.
-            }
-            tapped
+    private fun tap(vararg selectors: BySelector) {
+        val end = System.currentTimeMillis() + TIMEOUT
+        while (!tapFirst(*selectors)) {
+            assertTrue("None of ${selectors.toList()} in ${visibleLabels()}", System.currentTimeMillis() < end)
+            Thread.sleep(50)
         }
-        device.waitForIdle()
     }
 
-    /** Goes through the phone storage, because the folder picker does not list Downloads itself. */
-    private fun openDownloads() {
-        tap(By.desc("Show roots"))
-        tap(By.res("android:id/title").text(Build.MODEL))
-        tap(By.res("android:id/title").text(Environment.DIRECTORY_DOWNLOADS))
+    private fun tapFirst(vararg selectors: BySelector): Boolean = try {
+        val found = selectors.firstNotNullOfOrNull { device.findObject(it) }
+        found?.click()
+        device.waitForIdle()
+        found != null
+    } catch (_: StaleObjectException) {
+        // The list was redrawn between finding and tapping.
+        false
+    }
+
+    private fun visibleLabels() = try {
+        device.findObjects(By.pkg(Pattern.compile(".*documentsui"))).mapNotNull { it.text ?: it.contentDescription }
+    } catch (_: StaleObjectException) {
+        emptyList()
+    }
+
+    /**
+     * The picker may open anywhere, with its side menu open or closed. It is reached through the phone storage, because
+     * the folder picker does not list Downloads in that menu.
+     */
+    private fun tapInDownloads(name: String) {
+        val target = By.text(name)
+        val storage = By.res("android:id/title").text(Build.MODEL)
+        val downloads = By.res("android:id/title").text(Environment.DIRECTORY_DOWNLOADS)
+        val end = System.currentTimeMillis() + 2 * TIMEOUT
+        while (device.hasObject(storage) || !device.hasObject(target)) {
+            assertTrue("\"$name\" is not in ${visibleLabels()}", System.currentTimeMillis() < end)
+            if (!tapFirst(storage, downloads, By.desc("Show roots"))) Thread.sleep(50)
+        }
+        tap(target)
     }
 
     @Test
