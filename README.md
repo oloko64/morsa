@@ -5,7 +5,7 @@
 </div>
 
 > [!NOTE]
-> Morsa is in early development. There is no installable version yet, and the features below describe the goal. See the [implementation plan](PLAN.md) for details.
+> Morsa is in early development. The archive engines work, but there are no compress or extract screens yet. The features below describe the goal. See the [implementation plan](PLAN.md) for details.
 
 *Morsa* is Portuguese for both "walrus" and "vise", the tool that squeezes things.
 
@@ -36,20 +36,40 @@ Creating RAR archives is not possible because the format is proprietary.
 
 - Kotlin, Jetpack Compose and Material 3
 - Android 10 (API 29) or later
-- [7-Zip](https://github.com/ip7z/7zip) for 7z, zip and RAR
+- [7-Zip](https://github.com/ip7z/7zip) for 7z, zip, RAR and XAR
 - [libarchive](https://github.com/libarchive/libarchive), through [libarchive-android](https://github.com/zhanghai/libarchive-android), for the other formats
 
 ## Roadmap
 
-- [ ] Project setup and archive engines
+- [x] Project setup and archive engines
 - [ ] Extract
 - [ ] Compress
 - [ ] Saved defaults and settings
 - [ ] Archive viewer
 - [ ] Split archives, Portuguese and English
 
+## Building
+
+You need JDK 21 and the Android SDK with NDK `30.0.16248370`. Clone with the 7-Zip submodule:
+
+```bash
+git clone --recurse-submodules https://github.com/oloko64/morsa.git
+```
+
+Build the debug app:
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+Run the engine tests on a connected device or emulator:
+
+```bash
+./gradlew :engine:connectedDebugAndroidTest
+```
+
 ## License
 
 Morsa's own code is available under the [MIT License](LICENSE).
 
-The third-party engines keep their own licenses. 7-Zip is licensed mainly under the GNU LGPL, and its RAR code carries the additional unRAR license restriction. libarchive-android is licensed under Apache-2.0.
+The third-party engines keep their own licenses. 7-Zip is licensed mainly under the GNU LGPL, and its RAR code carries the additional unRAR license restriction. libarchive-android is licensed under Apache-2.0. Some test archives in `engine/src/androidTest/assets` come from the [libarchive](https://github.com/libarchive/libarchive) test suite, which uses the BSD license.

@@ -1,0 +1,2 @@
+-keep class io.github.oloko64.morsa.engine.SevenZipNative { *; }
+-keep class io.github.oloko64.morsa.engine.SevenZipNative$* { *; }

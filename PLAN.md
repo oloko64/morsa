@@ -2,7 +2,7 @@
 
 An Android app that compresses and extracts as many archive formats as is practical, with detailed options for each format and sensible saved defaults.
 
-Status: planning. The name and icon are approved. No app code exists yet.
+Status: step 1 is complete. Step 2 is next. The name and icon are approved.
 
 ## Name
 
@@ -21,7 +21,7 @@ A walrus with a zipper down its forehead and the slider as its nose.
 | [design/icon-background.svg](design/icon-background.svg) | Adaptive icon background |
 | [design/icon-monochrome.svg](design/icon-monochrome.svg) | Themed icon |
 
-The monochrome SVG uses masks, which Android vector drawables do not support. Its cut-outs must be converted to plain paths during project setup.
+The app uses vector drawable versions in `app/src/main/res/drawable`. The monochrome version has its cut-outs converted to plain paths, because vector drawables do not support masks.
 
 ## User experience
 
@@ -87,6 +87,7 @@ The Compress screen shows the format, a level preset and the password field. An 
 
 - Header encryption hides file names as well as contents. Without it, anyone can list the names in a 7z archive.
 - zip cannot hide file names. The app says so when the user sets a zip password.
+- 7-Zip only accepts printable ASCII passwords for zip, with at most 99 characters for AES. The app must explain this when the user types something else, such as an accented letter. 7z accepts any text.
 - ZipCrypto is weak. It is offered only for compatibility and carries a warning.
 - Encrypted 7z, zip and RAR archives can be extracted, including those with encrypted headers.
 
@@ -104,9 +105,10 @@ The Compress screen shows the format, a level preset and the password field. An 
 |---|---|
 | Language and UI | Kotlin, Jetpack Compose, Material 3 |
 | Minimum version | Android 10 (API 29) |
-| Engine for 7z, zip and RAR | Official [7-Zip](https://github.com/ip7z/7zip) source, 26.06, built with the NDK and called through a small JNI layer |
+| Engine for 7z, zip, RAR and XAR | Official [7-Zip](https://github.com/ip7z/7zip) source, 26.06, built with the NDK and called through a small JNI layer |
 | Engine for all other formats | [libarchive-android](https://github.com/zhanghai/libarchive-android) 1.1.7, Apache-2.0 |
 | Long jobs | Foreground service with progress and cancel |
+| Processors | 64-bit only: arm64-v8a, and x86_64 for the emulator |
 
 ### Why two engines
 
@@ -118,7 +120,7 @@ The source code of each candidate was checked against the required 7z options:
 | 7-Zip-JBinding-4Android | No | No | Yes |
 | Official 7-Zip | Yes | Yes | Yes |
 
-Only the official 7-Zip source covers all of them. It has no zstd encoder, so libarchive is still needed for zstd, and it also covers lz4 and the less common formats.
+Only the official 7-Zip source covers all of them. It has no zstd encoder, so libarchive is still needed for zstd, and it also covers lz4 and the less common formats. XAR goes to 7-Zip, because libarchive-android is built without the XML support that XAR needs.
 
 7-Zip is licensed under the LGPL, and its RAR code carries the additional unRAR restriction. The app must include the license notices and follow the LGPL terms if it is distributed.
 
@@ -126,7 +128,6 @@ Only the official 7-Zip source covers all of them. It has no zstd encoder, so li
 
 | Risk | Mitigation |
 |---|---|
-| The official 7-Zip source may need changes to build for Android (not yet tested) | Build it first, in step 1, before any UI work. If it fails, 7-Zip-JBinding-4Android is the fallback, without method or dictionary choice |
 | The JNI layer is custom native code and can crash the app | Keep it small, and test it with damaged archives |
 | Large dictionaries exhaust memory | Estimate memory before starting, and limit choices to what the phone can handle |
 | Too many options confuse casual users | Keep them in the Advanced section, with working defaults |
@@ -135,11 +136,11 @@ Only the official 7-Zip source covers all of them. It has no zstd encoder, so li
 | Decompression bombs fill the storage | Stop when the extracted size or ratio becomes suspicious, and check free space |
 | Some apps share streams that are not seekable, which 7z needs | Copy the input to cache first |
 | A cancelled or failed job leaves partial files | Delete partial output when a job stops |
-| Native libraries are incompatible with 16 KB memory pages | Check the alignment of every bundled `.so` file in step 1 |
+| Native libraries are incompatible with 16 KB memory pages | All bundled `.so` files are aligned to 16 KB. Check again when a native dependency changes |
 
 ## Steps
 
-### 1. Project setup and engines
+### 1. Project setup and engines (done)
 
 - Create the project and add the launcher icon.
 - Build 7-Zip with the NDK and write the JNI layer.
@@ -147,6 +148,15 @@ Only the official 7-Zip source covers all of them. It has no zstd encoder, so li
 - Test creating and extracting every format in the table, including every 7z method and 7z with encrypted headers.
 
 Done when the app installs, each format has a recorded pass or fail, and a 7z archive with LZMA2 and encrypted headers opens in desktop 7-Zip.
+
+Results on the Android 16 x86_64 emulator and on a Galaxy S20+ (Android 13, arm64):
+
+- The official 7-Zip source builds without changes.
+- Every creation format, method and encryption mode in this plan passes a round trip, and desktop tools open the results.
+- Extraction passes for RAR4, RAR5, ISO, CAB, LHA, CPIO, XAR, AR/DEB and RPM samples.
+- Encrypted RAR4 with encrypted headers extracts. For RAR5, only wrong-password detection was tested, because no sample with a known password was available.
+- Unsafe paths, links, size limits, cancellation and damaged files are covered by tests.
+- Neither device uses 16 KB memory pages. The libraries are aligned for them, but have not run on such a device.
 
 ### 2. Extract
 
@@ -188,4 +198,4 @@ Done when split archives work for the supported formats and all text exists in b
 
 ## Development environment
 
-The Android SDK, NDK, Android Studio and `adb` are installed. Development starts on the emulator, because no phone was connected over `adb` at planning time.
+Development and tests use a Galaxy S20+ over `adb`, or the emulator. See the README for build instructions.

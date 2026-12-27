@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Morsa</string>
+    <string name="home_status">The archive engines are ready. Compress and extract screens are coming next.</string>
+</resources>
