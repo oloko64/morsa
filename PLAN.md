@@ -2,7 +2,7 @@
 
 An Android app that compresses and extracts as many archive formats as is practical, with detailed options for each format and sensible saved defaults.
 
-Status: step 1 is complete. Step 2 is next. The name and icon are approved.
+Status: step 1 is complete. Step 2 is written and in testing. The name and icon are approved.
 
 ## Name
 
@@ -166,6 +166,16 @@ Results on the Android 16 x86_64 emulator and on a Galaxy S20+ (Android 13, arm6
 - Apply the path and size protections.
 
 Done when plain and encrypted archives extract to the default or chosen folder, and malicious test archives are rejected.
+
+Decisions made while building it:
+
+- Files that cannot be read at any position, such as some shared streams, are first copied to the app cache. The copy is deleted when the archive is closed.
+- An archive with one file or folder at the top keeps it. Any other archive goes into a folder named after it.
+- Existing files are never overwritten: a new name such as `trip (1)` is used. Characters that Android storage or memory cards reject become `_`.
+- Cancelling, failing or a wrong password deletes everything the job created. Damaged or unsafe entries are skipped and listed, and the others are kept.
+- An archive with known sizes can never write more than it declares. When the sizes are unknown, the job stops above 1 GiB or 200 times the archive size, whichever is larger, and the user can choose to continue. 100 MB always stays free.
+- Links are not extracted, because shared storage does not support them.
+- The job continues without notification permission, but shows no progress notification.
 
 ### 3. Compress
 

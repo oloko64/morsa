@@ -13,27 +13,30 @@ import me.zhanghai.android.libarchive.ArchiveException as NativeException
 internal class LibarchiveReader private constructor(
     private val file: ParcelFileDescriptor,
     private val displayName: String,
+    openProgress: ProgressListener,
 ) : ArchiveReader {
+    private val fileSize = file.statSize
+
     override var formatName = ""
         private set
 
-    override val entries: List<ArchiveEntry> = buildList {
-        scan { _, entry -> add(entry); true }
+    override val entries: List<ArchiveEntry> = mutableListOf<ArchiveEntry>().also { found ->
+        scan(openProgress) { _, entry -> found.add(entry) }
     }
 
     override fun extract(
         sink: OutputSink,
         selection: Set<Int>?,
         maxBytes: Long,
+        stopOnWrongPassword: Boolean,
         progress: ProgressListener,
     ): ExtractReport {
         val plan = ExtractPlan(entries, selection)
         val last = plan.paths.keys.maxOrNull() ?: return ExtractReport(0, plan.failures)
-        val total = plan.paths.keys.sumOf { entries[it].size ?: 0 }
         val buffer = ByteBuffer.allocateDirect(BUFFER_SIZE)
         var extracted = 0
         var written = 0L
-        scan { archive, entry ->
+        scan(progress) { archive, entry ->
             val path = plan.paths[entry.index]
             if (path != null && entry.isDirectory) {
                 sink.createDirectory(path)
@@ -42,7 +45,7 @@ internal class LibarchiveReader private constructor(
                     var success = false
                     try {
                         output.use {
-                            written = copy(archive, it, buffer, written, maxBytes, total, progress)
+                            written = copy(archive, it, buffer, written, maxBytes)
                         }
                         success = true
                         extracted++
@@ -62,12 +65,9 @@ internal class LibarchiveReader private constructor(
         buffer: ByteBuffer,
         alreadyWritten: Long,
         maxBytes: Long,
-        total: Long,
-        progress: ProgressListener,
     ): Long {
         var written = alreadyWritten
         while (true) {
-            if (!progress.onProgress(written, total)) throw ArchiveException.Cancelled()
             buffer.clear()
             Archive.readData(archive, buffer)
             buffer.flip()
@@ -78,15 +78,20 @@ internal class LibarchiveReader private constructor(
         }
     }
 
-    private fun scan(visit: (archive: Long, entry: ArchiveEntry) -> Boolean) {
+    private fun scan(progress: ProgressListener, visit: (archive: Long, entry: ArchiveEntry) -> Boolean) {
         val archive = Archive.readNew()
+        val input = Input(progress)
         try {
             Archive.setCharset(archive, UTF_8)
             Archive.readSupportFilterAll(archive)
             Archive.readSupportFormatAll(archive)
             Archive.readSupportFormatByCode(archive, Archive.FORMAT_RAW)
-            Os.lseek(file.fileDescriptor, 0, OsConstants.SEEK_SET)
-            Archive.readOpenFd(archive, file.fd, BUFFER_SIZE.toLong())
+            Archive.readSetReadCallback<Any?>(archive) { _, _ -> input.read() }
+            Archive.readSetSkipCallback<Any?>(archive) { _, _, request -> input.skip(request) }
+            Archive.readSetSeekCallback<Any?>(archive) { _, _, offset, whence -> input.seek(offset, whence) }
+            // readOpen1 crashes when no callback data was set, even though the callbacks do not use it.
+            Archive.readSetCallbackData<Any?>(archive, null)
+            Archive.readOpen1(archive)
             var index = 0
             while (true) {
                 val native = Archive.readNextHeader(archive)
@@ -96,11 +101,54 @@ internal class LibarchiveReader private constructor(
             }
             if (index == 0) checkFormat(archive)
         } catch (e: NativeException) {
-            throw if (Archive.format(archive) == 0) ArchiveException.Unsupported() else ArchiveException.Corrupt(e)
+            throw input.failure ?: if (Archive.format(archive) == 0) ArchiveException.Unsupported() else ArchiveException.Corrupt(e)
         } catch (e: ErrnoException) {
             throw ArchiveException.Failed("Could not read or write a file", e)
         } finally {
             Archive.free(archive)
+        }
+    }
+
+    private inner class Input(private val progress: ProgressListener) {
+        private val buffer = ByteBuffer.allocateDirect(BUFFER_SIZE)
+        private var position = 0L
+
+        /** libarchive replaces exceptions from callbacks with its own, so the original is kept here. */
+        var failure: ArchiveException? = null
+            private set
+
+        fun read(): ByteBuffer? {
+            if (!progress.onProgress(position, fileSize)) fail(ArchiveException.Cancelled())
+            buffer.clear()
+            val count = try {
+                Os.pread(file.fileDescriptor, buffer, position)
+            } catch (e: ErrnoException) {
+                fail(ArchiveException.Failed("Could not read the archive", e))
+            }
+            if (count <= 0) return null
+            position += count
+            buffer.flip()
+            return buffer
+        }
+
+        fun skip(request: Long): Long {
+            val skipped = request.coerceIn(0, maxOf(0, fileSize - position))
+            position += skipped
+            return skipped
+        }
+
+        fun seek(offset: Long, whence: Int): Long {
+            position = when (whence) {
+                OsConstants.SEEK_CUR -> position + offset
+                OsConstants.SEEK_END -> fileSize + offset
+                else -> offset
+            }
+            return position
+        }
+
+        private fun fail(cause: ArchiveException): Nothing {
+            failure = cause
+            throw NativeException(Archive.ERRNO_FATAL, cause.message, cause)
         }
     }
 
@@ -141,6 +189,7 @@ internal class LibarchiveReader private constructor(
         private const val BUFFER_SIZE = 256 * 1024
         internal val UTF_8 = "UTF-8".encodeToByteArray()
 
-        fun open(file: ParcelFileDescriptor, displayName: String) = LibarchiveReader(file, displayName)
+        fun open(file: ParcelFileDescriptor, displayName: String, progress: ProgressListener) =
+            LibarchiveReader(file, displayName, progress)
     }
 }

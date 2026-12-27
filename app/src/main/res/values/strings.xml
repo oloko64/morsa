@@ -1,5 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Morsa</string>
-    <string name="home_status">The archive engines are ready. Compress and extract screens are coming next.</string>
+
+    <string name="home_intro">Open an archive to extract it. You can also share one to Morsa, or choose Morsa under “Open with” in your file app.</string>
+    <string name="choose_archive">Choose archive</string>
+    <string name="choose_with_other_app">Choose with another app</string>
+    <string name="no_file_app">No app on this phone can choose a file.</string>
+    <string name="no_folder_app">No app on this phone can open the folder.</string>
+    <string name="busy">Morsa is still working on another archive.</string>
+
+    <string name="opening">Opening archive…</string>
+    <string name="cancel">Cancel</string>
+    <string name="cancelling">Cancelling…</string>
+    <string name="close">Close</string>
+    <string name="percent">%1$d%%</string>
+
+    <string name="password_title">Password needed</string>
+    <string name="password_message">%1$s is protected by a password.</string>
+    <string name="password_label">Password</string>
+    <string name="password_wrong">Wrong password, or the archive is damaged</string>
+    <string name="password_show">Show</string>
+    <string name="password_hide">Hide</string>
+    <string name="password_continue">Continue</string>
+
+    <plurals name="file_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="size_unknown">size unknown until extracted</string>
+    <string name="encrypted">encrypted</string>
+    <string name="separator" translatable="false">" · "</string>
+    <string name="extract_to">Extract to</string>
+    <string name="change_folder">Change</string>
+    <string name="extract">Extract</string>
+    <string name="warning_large">This small archive expands to %1$s. Continue only if you trust where it came from.</string>
+    <string name="warning_space">There is not enough free space for %1$s.</string>
+
+    <string name="extracting">Extracting…</string>
+    <string name="finished_title">Extracted</string>
+    <string name="finished_nothing">Nothing was extracted</string>
+    <string name="finished_message">%1$s in %2$s</string>
+    <string name="open_folder">Open folder</string>
+    <string name="done">Done</string>
+    <plurals name="skipped_count">
+        <item quantity="one">%1$d item was not extracted:</item>
+        <item quantity="other">%1$d items were not extracted:</item>
+    </plurals>
+    <string name="skipped_more">…and %1$d more</string>
+    <string name="skipped_unsafe">tries to write outside the folder</string>
+    <string name="skipped_link">is a link, which phone storage does not support</string>
+    <string name="skipped_method">uses a method that Morsa does not support</string>
+    <string name="skipped_corrupt">is damaged</string>
+    <string name="skipped_password">has a different password</string>
+
+    <string name="failed_title">Could not extract</string>
+    <string name="problem_not_archive">This file is not an archive that Morsa can open.</string>
+    <string name="problem_damaged">The archive is damaged or incomplete.</string>
+    <string name="problem_cannot_read">The file could not be read. The app that shared it may have stopped giving access. Try choosing it again.</string>
+    <string name="problem_cannot_write">The files could not be written. Check the folder and the free space, or choose another folder.</string>
+    <string name="problem_no_space">The phone ran out of free space. The partly extracted files were deleted.</string>
+    <string name="problem_no_memory">The phone does not have enough memory to open this archive.</string>
+    <string name="problem_too_large">Extraction stopped because this small archive expands to an unusually large size. The files were deleted. Continue only if you trust where it came from.</string>
+    <string name="problem_misleading">Extraction stopped because the archive contains more data than it declares. The files were deleted.</string>
+    <string name="extract_anyway">Extract anyway</string>
+
+    <string name="channel_progress">Extraction progress</string>
+    <string name="channel_result">Finished extractions</string>
+    <string name="extracting_title">Extracting %1$s</string>
 </resources>

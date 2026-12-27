@@ -42,8 +42,8 @@ internal object TestFiles {
         return ParcelFileDescriptor.open(file, MODE_READ_WRITE or MODE_CREATE or MODE_TRUNCATE)
     }
 
-    fun open(name: String, password: String? = null) =
-        Archives.open(ParcelFileDescriptor.open(File(work, "archives/$name"), MODE_READ_ONLY), name, password)
+    fun open(name: String, password: String? = null, progress: ProgressListener = ProgressListener { _, _ -> true }) =
+        Archives.open(ParcelFileDescriptor.open(File(work, "archives/$name"), MODE_READ_ONLY), name, password, progress)
 
     fun openAsset(name: String, password: String? = null): ArchiveReader {
         val file = File(work, "assets/$name").apply { parentFile!!.mkdirs() }

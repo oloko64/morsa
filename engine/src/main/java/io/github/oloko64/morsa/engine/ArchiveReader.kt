@@ -10,11 +10,15 @@ interface ArchiveReader : Closeable {
     /**
      * Extracts the entries in [selection], or all of them when null. Entries with unsafe paths and links are
      * never extracted; they are listed in the report.
+     *
+     * With [stopOnWrongPassword], throws [ArchiveException.WrongPassword] when an encrypted entry fails before any
+     * other encrypted entry succeeded. Damaged encrypted data looks the same as a wrong password.
      */
     fun extract(
         sink: OutputSink,
         selection: Set<Int>? = null,
         maxBytes: Long = Long.MAX_VALUE,
+        stopOnWrongPassword: Boolean = false,
         progress: ProgressListener = ProgressListener { _, _ -> true },
     ): ExtractReport
 }
