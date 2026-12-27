@@ -28,6 +28,7 @@ import io.github.oloko64.morsa.extract.ExtractState
 import io.github.oloko64.morsa.extract.destinationFor
 import io.github.oloko64.morsa.settings.Picker
 import io.github.oloko64.morsa.settings.Settings
+import io.github.oloko64.morsa.ui.AboutScreen
 import io.github.oloko64.morsa.ui.CollectingScreen
 import io.github.oloko64.morsa.ui.CompressActions
 import io.github.oloko64.morsa.ui.CompressFailedScreen
@@ -292,6 +293,12 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun SettingsContent(settings: Settings, onClose: () -> Unit) {
+        var inAbout by rememberSaveable { mutableStateOf(false) }
+        if (inAbout) {
+            val version = remember { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
+            AboutScreen(version) { inAbout = false }
+            return
+        }
         BackHandler(onBack = onClose)
         fun save(change: suspend () -> Unit) {
             lifecycleScope.launch { change() }
@@ -308,6 +315,7 @@ class MainActivity : ComponentActivity() {
                 chooseFolder = { launch { pickDefaultFolder.launch(null) } },
                 resetFolder = { save { repository.setFolder(null) } },
                 resetOptions = { save { repository.resetOptions(it) } },
+                openAbout = { inAbout = true },
                 close = onClose,
             ),
         )

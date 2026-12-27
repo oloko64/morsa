@@ -9,6 +9,7 @@ import androidx.annotation.StringRes
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -91,6 +92,33 @@ abstract class FlowTest {
     protected fun findContaining(text: String): UiObject2 = checkNotNull(
         device.wait(Until.findObject(By.pkg(context.packageName).textContains(text)), TIMEOUT),
     ) { "No \"$text\"" }
+
+    protected fun scrollTo(@StringRes text: Int) = scrollTo(context.getString(text))
+
+    protected fun scrollTo(text: String): UiObject2 {
+        val target = By.pkg(context.packageName).text(text)
+        val end = System.currentTimeMillis() + 3 * TIMEOUT
+        var direction = Direction.DOWN
+        while (System.currentTimeMillis() < end) {
+            device.waitForIdle()
+            device.findObject(target)?.let { return it }
+            val list = device.findObject(By.pkg(context.packageName).scrollable(true)) ?: continue
+            // A swipe that starts at the bottom edge would leave the app.
+            list.setGestureMargins(device.displayWidth / 6, device.displayHeight / 6, device.displayWidth / 6, device.displayHeight / 6)
+            // What scroll() returns is not reliable with Compose, so the end is where nothing moves any more.
+            val before = labels()
+            list.scroll(direction, 0.5f)
+            device.waitForIdle()
+            if (labels() == before) direction = if (direction == Direction.DOWN) Direction.UP else Direction.DOWN
+        }
+        error("No \"$text\"")
+    }
+
+    private fun labels() = try {
+        device.findObjects(By.pkg(context.packageName).text(Pattern.compile(".+"))).map { it.text to it.visibleBounds }
+    } catch (_: StaleObjectException) {
+        null
+    }
 
     protected fun uri(name: String, kind: String = "file") = Uri.parse("content://test.morsa.files/$kind/$name")
 

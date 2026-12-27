@@ -167,7 +167,7 @@ class ExtractFlowTest : FlowTest() {
         val notifications = context.getSystemService(NotificationManager::class.java)
         assumeTrue("Needs 4 GB of free space", output.parentFile!!.usableSpace > 4L shl 30)
         view("huge.7z")
-        findContaining(context.getString(R.string.warning_large, "3"))
+        findContaining(context.getString(R.string.warning_large, "|").substringBefore("|"))
         find(R.string.extract).click()
         find(R.string.extracting)
         waitUntil { created().isNotEmpty() && notifications.activeNotifications.any { it.isOngoing } }

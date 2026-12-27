@@ -28,6 +28,7 @@ internal class SettingsActions(
     val resetFolder: () -> Unit,
     /** Null resets every format. */
     val resetOptions: (ArchiveFormat?) -> Unit,
+    val openAbout: () -> Unit,
     val close: () -> Unit,
 )
 
@@ -70,6 +71,8 @@ internal fun SettingsScreen(settings: Settings, folderLabel: String, actions: Se
         }
         TextButton({ confirmReset = true }) { Text(stringResource(R.string.reset_all)) }
     }
+    HorizontalDivider()
+    TextButton(actions.openAbout) { Text(stringResource(R.string.about)) }
     Actions { Button(actions.close) { Text(stringResource(R.string.done)) } }
 
     if (confirmReset) {

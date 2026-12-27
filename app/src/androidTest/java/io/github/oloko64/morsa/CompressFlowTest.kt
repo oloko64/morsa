@@ -7,9 +7,6 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
-import androidx.test.uiautomator.StaleObjectException
-import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import io.github.oloko64.morsa.compress.ArchiveFormat
 import io.github.oloko64.morsa.compress.CompressState
@@ -30,7 +27,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
-import java.util.regex.Pattern
 import kotlin.random.Random
 
 /** Creates archives from files that another app shares. */
@@ -64,31 +60,6 @@ class CompressFlowTest : FlowTest() {
                 else putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(*uris))
             },
     )
-
-    private fun scrollTo(text: Int): UiObject2 {
-        val target = By.pkg(context.packageName).text(context.getString(text))
-        val end = System.currentTimeMillis() + 3 * TIMEOUT
-        var direction = Direction.DOWN
-        while (System.currentTimeMillis() < end) {
-            device.waitForIdle()
-            device.findObject(target)?.let { return it }
-            val list = device.findObject(By.pkg(context.packageName).scrollable(true)) ?: continue
-            // A swipe that starts at the bottom edge would leave the app.
-            list.setGestureMargins(device.displayWidth / 6, device.displayHeight / 6, device.displayWidth / 6, device.displayHeight / 6)
-            // What scroll() returns is not reliable with Compose, so the end is where nothing moves any more.
-            val before = labels()
-            list.scroll(direction, 0.5f)
-            device.waitForIdle()
-            if (labels() == before) direction = if (direction == Direction.DOWN) Direction.UP else Direction.DOWN
-        }
-        error("No \"${context.getString(text)}\"")
-    }
-
-    private fun labels() = try {
-        device.findObjects(By.pkg(context.packageName).text(Pattern.compile(".+"))).map { it.text to it.visibleBounds }
-    } catch (_: StaleObjectException) {
-        null
-    }
 
     private fun compress() {
         scrollTo(R.string.compress).click()
