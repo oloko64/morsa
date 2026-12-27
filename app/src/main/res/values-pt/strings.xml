@@ -172,6 +172,15 @@
     <string name="theme_system">Igual ao do sistema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Escuro</string>
+    <string name="setting_colors">Cores</string>
+    <string name="colors_wallpaper">Papel de parede</string>
+    <string name="colors_morsa">Morsa</string>
+    <string name="colors_blue">Azul</string>
+    <string name="colors_green">Verde</string>
+    <string name="colors_teal">Turquesa</string>
+    <string name="colors_pink">Rosa</string>
+    <string name="colors_purple">Roxo</string>
+    <string name="colors_blue_yellow">Azul e amarelo</string>
     <string name="setting_picker">Escolher arquivos com</string>
     <string name="setting_picker_help">Pastas sempre usam o seletor do Android.</string>
     <string name="setting_folder">Salvar novos arquivos em</string>

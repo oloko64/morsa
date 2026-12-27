@@ -22,6 +22,7 @@ To run one class or test, add its full name:
 | `CompressRulesTest` | Stored options, profiles, memory estimates and threads |
 | `PasswordGeneratorTest` | Characters, length and strength of generated passwords, and when they are copied |
 | `PieceMapTest` | Squares of the progress screen, and the time left |
+| `PalettesTest`, `ColorsTest` | Readable text and complete roles in every palette, and which colors are offered |
 | `ExtractRulesTest`, `ArchiveTreeTest` | Output folder, names, size limits and the viewer tree |
 | `ProfilesMigrationTest` | Defaults of older versions |
 | `ComponentTest` | Licenses and versions of the About screen |
@@ -52,7 +53,7 @@ These are in [`app/src/androidTest`](../app/src/androidTest/java/io/github/oloko
 | `ExtractFlowTest`, `ViewerFlowTest`, `SplitFlowTest` | Extracting, the viewer and split archives |
 | `CompressFlowTest` | Creating, checking, progress, generated passwords, last used options and cancelling |
 | `OfferedOptionsTest` | Every option offered on screen works in the engine |
-| `ThemeFlowTest`, `AboutFlowTest` | Theme setting and licenses |
+| `ThemeFlowTest`, `ColorsFlowTest`, `AboutFlowTest` | Theme, colors and licenses |
 
 - The device must be unlocked, and nobody can use it during the tests.
 - The tests that use the system picker only run on an emulator with Android 11 or later. On a phone, the picker would show personal files.

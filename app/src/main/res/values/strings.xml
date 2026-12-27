@@ -188,6 +188,15 @@
     <string name="theme_system">Same as the system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="setting_colors">Colors</string>
+    <string name="colors_wallpaper">Wallpaper</string>
+    <string name="colors_morsa">Morsa</string>
+    <string name="colors_blue">Blue</string>
+    <string name="colors_green">Green</string>
+    <string name="colors_teal">Teal</string>
+    <string name="colors_pink">Pink</string>
+    <string name="colors_purple">Purple</string>
+    <string name="colors_blue_yellow">Blue and yellow</string>
     <string name="setting_picker">Choose files with</string>
     <string name="setting_picker_help">Folders always use the Android file picker.</string>
     <string name="setting_folder">Save new files to</string>

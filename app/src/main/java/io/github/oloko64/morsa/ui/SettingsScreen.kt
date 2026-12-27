@@ -7,12 +7,14 @@ import io.github.oloko64.morsa.R
 import io.github.oloko64.morsa.compress.Preset
 import io.github.oloko64.morsa.compress.Profile
 import io.github.oloko64.morsa.compress.level
+import io.github.oloko64.morsa.settings.Colors
 import io.github.oloko64.morsa.settings.Picker
 import io.github.oloko64.morsa.settings.Settings
 import io.github.oloko64.morsa.settings.Theme
 
 internal class SettingsActions(
     val setTheme: (Theme) -> Unit,
+    val setColors: (Colors) -> Unit,
     val setPicker: (Picker) -> Unit,
     val setVerify: (Boolean) -> Unit,
     val chooseFolder: () -> Unit,
@@ -41,6 +43,7 @@ internal fun SettingsScreen(settings: Settings, folderLabel: String, actions: Se
             },
             onChoose = actions.setTheme,
         )
+        ColorsRow(settings.colors, settings.theme.isDark(), actions.setColors)
         Choice(
             label = stringResource(R.string.setting_picker),
             value = settings.picker,

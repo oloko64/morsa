@@ -14,7 +14,9 @@ The UI uses Jetpack Compose and Material 3 Expressive. The screens are in [`ui/`
 | `ExtractScreens.kt` | Opening, password, missing parts, ready, progress, result and failure |
 | `ViewerScreen.kt` | Contents of an archive |
 | `SettingsScreen.kt`, `AboutScreen.kt` | Settings and licenses |
-| `Theme.kt` | Colors and motion. Android 12 and later use the colors of the wallpaper |
+| `ColorsRow.kt` | The choice of colors in the settings |
+| `Theme.kt` | Colors and motion |
+| `Palettes.kt` | The palettes that do not come from the wallpaper |
 
 ### Shared controls
 
@@ -42,6 +44,7 @@ The viewer draws its own rows, because its list can be too long for a `Group`.
 | Setting | Default |
 |---|---|
 | Theme: system, light or dark | System |
+| Colors: wallpaper or one of seven palettes | Wallpaper on Android 12 and later, otherwise blue and yellow |
 | File picker: system, another app or ask | System |
 | Output folder | `Download/Morsa` |
 | Check new archives | On |
@@ -50,6 +53,7 @@ The viewer draws its own rows, because its list can be too long for a `Group`.
 - Options are stored as short text such as `level=5;…`. `OptionsCodec` replaces a value that is not offered on screen by the initial one, so old data cannot break the app.
 - `ProfilesMigration` copies the defaults of older versions to both profiles.
 - The folder falls back to the default when its permission is lost.
+- `Colors.of` replaces a choice that the phone does not offer by the default. This happens when a backup comes from a newer phone.
 - A damaged settings file is replaced by an empty one.
 
 ## Theme
@@ -57,6 +61,13 @@ The viewer draws its own rows, because its list can be too long for a `Group`.
 - `MainActivity` draws nothing until the settings are loaded. Otherwise the wrong theme would appear for a moment.
 - On Android 12 and later, `setApplicationNightMode` also gives the launch screen the chosen theme. On older versions, the launch screen follows the system.
 - `values-night/themes.xml` contains the dark window theme.
+
+## Colors
+
+- `Palettes.kt` calculates every role of Material from a hue, how colorful it is, and the hue of the accent. To add a palette, add an entry to `Colors`, a `Palette`, and a name in both languages.
+- The roles have the brightness that Material gives them, so text stays readable in every hue. `PalettesTest` checks this, and that no role keeps its default purple.
+- The accent is `tertiary`. It only marks the active squares of the progress map, and is brighter than in Material so that they stand out.
+- Errors keep the red of Material in every palette.
 
 ## Languages
 

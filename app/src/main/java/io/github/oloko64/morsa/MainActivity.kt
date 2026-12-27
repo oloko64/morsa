@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                     val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                     enableEdgeToEdge(bars, bars)
                 }
-                MorsaTheme(dark) { Content(now) }
+                MorsaTheme(now.colors, dark) { Content(now) }
             }
         }
     }
@@ -355,6 +355,7 @@ class MainActivity : ComponentActivity() {
             label,
             SettingsActions(
                 setTheme = { save { repository.setTheme(it) } },
+                setColors = { save { repository.setColors(it) } },
                 setPicker = { save { repository.setPicker(it) } },
                 setVerify = { save { repository.setVerify(it) } },
                 chooseFolder = { launch { pickDefaultFolder.launch(null) } },
