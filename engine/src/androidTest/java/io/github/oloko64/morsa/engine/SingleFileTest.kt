@@ -60,6 +60,16 @@ class SingleFileTest {
     }
 
     @Test
+    fun gzipHasNoCreationTime() {
+        val lab = Lab("gzip-time")
+        for (format in (Formats.singles + Formats.containers).filter { it.name.endsWith(".gz") }) {
+            lab.create(format.name, mapOf("a" to byteArrayOf(1)), format.options, null)
+            assertArrayEquals(format.name, ByteArray(4), lab.file(format.name).readBytes().copyOfRange(4, 8))
+        }
+        lab.delete()
+    }
+
+    @Test
     fun gzipWithSeveralMembers() {
         assertEquals("onetwo", extract(gzip("one") + gzip("two")).decodeToString())
         assertEquals("one", extract(gzip("one") + ByteArray(512)).decodeToString())

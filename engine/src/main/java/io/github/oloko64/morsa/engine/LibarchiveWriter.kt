@@ -154,6 +154,8 @@ internal object LibarchiveWriter {
             is StreamCompression.Gzip -> {
                 Archive.writeAddFilterGzip(archive)
                 option("gzip", "compression-level", compression.level)
+                // Leaves out the creation time, so the same input always gives the same archive.
+                option("gzip", "timestamp", null)
             }
             is StreamCompression.Bzip2 -> {
                 Archive.writeAddFilterBzip2(archive)
