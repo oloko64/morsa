@@ -13,6 +13,9 @@ data class ArchiveEntry(
     val isLink: Boolean,
 )
 
+/** One part of a split archive. The engine takes ownership of [file], which must be seekable. */
+class ArchiveVolume(val name: String, val file: ParcelFileDescriptor)
+
 class SourceItem(
     val path: String,
     val isDirectory: Boolean,
@@ -50,10 +53,12 @@ data class ExtractReport(
 sealed class ArchiveException(message: String, cause: Throwable? = null) : IOException(message, cause) {
     class Unsupported : ArchiveException("Unsupported archive format")
     class Corrupt(cause: Throwable? = null) : ArchiveException("Archive is corrupt", cause)
+    /** A part of a split archive was not given. */
+    class MissingVolume : ArchiveException("A part of the archive is missing")
     class PasswordRequired : ArchiveException("Archive requires a password")
     class WrongPassword : ArchiveException("Wrong password")
     class UnsupportedPassword : ArchiveException("The format does not support this password")
-    class SourceChanged(path: String) : ArchiveException("$path changed while it was being read")
+    class SourceChanged(val path: String) : ArchiveException("$path changed while it was being read")
     class DuplicatePath(path: String) : ArchiveException("More than one file is named $path")
     class Cancelled : ArchiveException("Operation cancelled")
     class LimitExceeded : ArchiveException("Extracted size exceeds the limit")

@@ -9,43 +9,104 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import io.github.oloko64.morsa.engine.ArchiveException
+import io.github.oloko64.morsa.engine.ArchiveReader
+import io.github.oloko64.morsa.engine.ArchiveVolume
+import io.github.oloko64.morsa.engine.Archives
 import io.github.oloko64.morsa.engine.ProgressListener
+import io.github.oloko64.morsa.engine.VolumeNames
+import io.github.oloko64.morsa.engine.VolumeSet
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
 
-/** An archive picked by the user, readable at any position. */
-internal class ArchiveSource private constructor(
-    val name: String,
-    private val file: ParcelFileDescriptor,
-    private val copy: File?,
-) : Closeable {
-    val size: Long = file.statSize
+/**
+ * Another app could otherwise make Morsa read its own private files. The part of the authority before @ is a user id,
+ * which Android ignores when it looks up the app.
+ */
+internal fun isForeign(context: Context, uri: Uri): Boolean =
+    uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority?.substringAfterLast('@')?.startsWith(context.packageName) == false
 
-    fun open(): ParcelFileDescriptor = file.dup()
-
-    override fun close() {
-        file.close()
-        copy?.delete()
+/** The files of an archive picked by the user, readable at any position. Most archives have one; split ones have several. */
+internal class ArchiveSource private constructor(private val parts: List<Part>) : Closeable {
+    private class Part(val name: String, val file: ParcelFileDescriptor, val copy: File?) : Closeable {
+        override fun close() {
+            file.close()
+            copy?.delete()
+        }
     }
 
+    private val volumes: VolumeSet = VolumeNames.resolve(parts.map { it.name })
+    val name get() = volumes.archiveName
+    val size: Long = parts.sumOf { it.file.statSize }
+
+    /** Names of absent parts. More may be absent, because the number of parts is not known. */
+    val missing get() = volumes.missing
+
+    fun open(password: String?, progress: ProgressListener): ArchiveReader {
+        val only = parts.singleOrNull()
+        if (only != null && missing.isNotEmpty() && ENDS_WITH_NUMBER.containsMatchIn(only.name)) {
+            // The number may also be a year or a version of an archive that is complete.
+            try {
+                return Archives.open(only.file.dup(), only.name, password, progress)
+            } catch (_: ArchiveException.Unsupported) {
+                throw ArchiveException.MissingVolume()
+            } catch (_: ArchiveException.Corrupt) {
+                throw ArchiveException.MissingVolume()
+            }
+        }
+        return Archives.open(parts.map { ArchiveVolume(it.name, it.file.dup()) }, name, password, progress)
+    }
+
+    /** Takes over the parts of this source. A part that was chosen twice is only used once. */
+    fun plus(context: Context, uris: List<Uri>, progress: ProgressListener): ArchiveSource =
+        openParts(context, uris, progress).let { added ->
+            val (used, repeated) = added.partition { new -> parts.none { it.name.equals(new.name, ignoreCase = true) } }
+            repeated.forEach(Part::close)
+            try {
+                ArchiveSource(parts + used)
+            } catch (e: IllegalArgumentException) {
+                used.forEach(Part::close)
+                throw MixedArchives(e)
+            }
+        }
+
+    override fun close() = parts.forEach(Part::close)
+
     companion object {
+        private val ENDS_WITH_NUMBER = Regex("""\.[0-9]+$""")
+
         private fun copies(context: Context) = File(context.cacheDir, "incoming")
 
         fun deleteOldCopies(context: Context) {
             copies(context).deleteRecursively()
         }
 
-        fun open(context: Context, uri: Uri, progress: ProgressListener): ArchiveSource {
-            // Another app could otherwise make Morsa read its own private files.
-            // The part before @ is a user id, which Android ignores when it looks up the app.
-            val owner = uri.authority?.substringAfterLast('@').orEmpty()
-            if (uri.scheme != ContentResolver.SCHEME_CONTENT || owner.startsWith(context.packageName)) {
-                throw IOException("Unsupported address: ${uri.scheme}")
+        fun open(context: Context, uris: List<Uri>, progress: ProgressListener): ArchiveSource {
+            val parts = openParts(context, uris, progress)
+            try {
+                return ArchiveSource(parts)
+            } catch (e: IllegalArgumentException) {
+                parts.forEach(Part::close)
+                throw MixedArchives(e)
             }
+        }
+
+        private fun openParts(context: Context, uris: List<Uri>, progress: ProgressListener): List<Part> {
+            val parts = mutableListOf<Part>()
+            try {
+                uris.forEach { parts += openPart(context, it, progress) }
+                return parts
+            } catch (e: Throwable) {
+                parts.forEach(Part::close)
+                throw e
+            }
+        }
+
+        private fun openPart(context: Context, uri: Uri, progress: ProgressListener): Part {
+            if (!isForeign(context, uri)) throw IOException("Unsupported address: ${uri.scheme}")
             val (name, size) = describe(context, uri)
             val file = context.contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("Could not open $name")
-            if (isSeekable(file)) return ArchiveSource(name, file, null)
+            if (isSeekable(file)) return Part(name, file, null)
 
             val folder = copies(context).apply { mkdirs() }
             val copy = File.createTempFile("archive", null, folder)
@@ -63,7 +124,7 @@ internal class ArchiveSource private constructor(
                         }
                     }
                 }
-                return ArchiveSource(name, ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY), copy)
+                return Part(name, ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY), copy)
             } catch (e: Throwable) {
                 copy.delete()
                 throw e
@@ -91,3 +152,6 @@ internal class ArchiveSource private constructor(
         }
     }
 }
+
+/** The chosen files do not belong to a single archive. */
+internal class MixedArchives(cause: Throwable) : IOException(cause)

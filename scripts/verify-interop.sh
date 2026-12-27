@@ -30,6 +30,11 @@ to_stdout() {
     "$@" >"$output"
 }
 
+# Runs a tool on all parts of a split archive, whose name comes last.
+joined() {
+    cat "${!#}".* | "${@:1:$#-1}"
+}
+
 grep '  text.txt$' "$source/SHA256SUMS" >"$work/single"
 sevenzip=$(command -v 7zz || command -v 7z)
 
@@ -48,6 +53,21 @@ done
 for tool in gz:gzip bz2:bzip2 xz:xz zst:zstd lz4:lz4; do
     verify "${tool#*:}" "text.txt.${tool%%:*}" "$work/single" to_stdout text.txt "${tool#*:}" -dc
 done
+
+split=$(dirname "$source")/interop-split
+if [ -d "$split" ]; then
+    source=$split
+    grep '  random.bin$' "$source/SHA256SUMS" >"$work/single"
+    for first in "$source"/*.001; do
+        name=$(basename "$first")
+        sums=$source/SHA256SUMS
+        case $name in
+        *.tar.*.001) verify "GNU tar" "${name%.001}" "$sums" joined tar -x --zstd -f - ;;
+        *.xz.001) verify xz "${name%.001}" "$work/single" to_stdout random.bin joined xz -dc ;;
+        *) verify 7-Zip "$name" "$sums" "$sevenzip" x -pinterop-test ;;
+        esac
+    done
+fi
 
 echo "$checked checks, $failures failed"
 [ "$checked" -gt 0 ] && [ "$failures" -eq 0 ]

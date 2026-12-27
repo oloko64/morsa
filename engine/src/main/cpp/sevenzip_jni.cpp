@@ -42,6 +42,7 @@ enum Status : jint {
   kOutOfMemory = 8,
   kInvalidOptions = 9,
   kFailed = 10,
+  kTruncated = 11,
 };
 
 // Keep in sync with SevenZipNative.Flag.
@@ -182,29 +183,44 @@ class ProgressSink {
 
 HRESULT ErrnoResult() { return errno == ENOSPC || errno == EIO || errno == EBADF ? E_FAIL : HRESULT_FROM_WIN32(errno); }
 
+// Reads one or more files as if they were a single one.
 Z7_CLASS_IMP_COM_1(CFdInStream, IInStream)
   Z7_IFACE_COM7_IMP(ISequentialInStream)
-  int fd_ = -1;
+  struct Part {
+    int fd;
+    UInt64 start;
+    UInt64 end;
+  };
+  std::vector<Part> parts_;
+  size_t current_ = 0;
   UInt64 position_ = 0;
   UInt64 size_ = 0;
 
  public:
-  bool Init(int fd) {
-    fd_ = fd;
-    const off64_t end = lseek64(fd, 0, SEEK_END);
-    if (end < 0) return false;
-    size_ = static_cast<UInt64>(end);
+  // Takes ownership of fd, even when it fails.
+  bool Add(int fd) {
+    parts_.push_back({fd, size_, size_});
+    const off64_t length = lseek64(fd, 0, SEEK_END);
+    if (length < 0) return false;
+    size_ += static_cast<UInt64>(length);
+    parts_.back().end = size_;
     return true;
   }
+  UInt64 size() const { return size_; }
   ~CFdInStream() {
-    if (fd_ >= 0) close(fd_);
+    for (const Part &part : parts_) close(part.fd);
   }
 };
 
 Z7_COM7F_IMF(CFdInStream::Read(void *data, UInt32 size, UInt32 *processed)) {
   if (processed) *processed = 0;
+  if (size == 0 || position_ >= size_) return S_OK;
+  if (position_ < parts_[current_].start) current_ = 0;
+  while (position_ >= parts_[current_].end) current_++;
+  const Part &part = parts_[current_];
+  const auto wanted = static_cast<size_t>(std::min<UInt64>(size, part.end - position_));
   ssize_t count;
-  do count = pread64(fd_, data, size, static_cast<off64_t>(position_));
+  do count = pread64(part.fd, data, wanted, static_cast<off64_t>(position_ - part.start));
   while (count < 0 && errno == EINTR);
   if (count < 0) return ErrnoResult();
   position_ += static_cast<UInt64>(count);
@@ -265,35 +281,80 @@ Z7_COM7F_IMF(CFdSequentialInStream::Read(void *data, UInt32 size, UInt32 *proces
   return S_OK;
 }
 
+// Cuts the output into files of volumeBytes and opens them as they are needed.
 Z7_CLASS_IMP_COM_1(CFdOutStream, IOutStream)
   Z7_IFACE_COM7_IMP(ISequentialOutStream)
-  int fd_ = -1;
+  std::vector<int> parts_;
+  UInt64 volumeBytes_ = 0;
   UInt64 position_ = 0;
   UInt64 size_ = 0;
   Outcome *outcome_ = nullptr;
+  std::function<int(size_t)> openVolume_;
+
+  HRESULT OpenUpTo(size_t index);
+  HRESULT Grow(UInt64 newSize);
 
  public:
-  void Init(int fd, Outcome *outcome) {
-    fd_ = fd;
+  void Init(UInt64 volumeBytes, Outcome *outcome, std::function<int(size_t)> openVolume) {
+    volumeBytes_ = volumeBytes;
     outcome_ = outcome;
+    openVolume_ = std::move(openVolume);
   }
   ~CFdOutStream() {
-    if (fd_ >= 0) close(fd_);
+    for (const int fd : parts_) close(fd);
   }
 };
 
+HRESULT CFdOutStream::OpenUpTo(size_t index) {
+  while (parts_.size() <= index) {
+    const int fd = openVolume_(parts_.size());
+    if (fd < 0) {
+      outcome_->Fail(kIoError);
+      return E_ABORT;
+    }
+    parts_.push_back(fd);
+  }
+  return S_OK;
+}
+
+// Every part except the last must have its full length, even where nothing was written yet.
+HRESULT CFdOutStream::Grow(UInt64 newSize) {
+  if (newSize <= size_) return S_OK;
+  const auto last = static_cast<size_t>((newSize - 1) / volumeBytes_);
+  RINOK(OpenUpTo(last))
+  for (auto i = static_cast<size_t>(size_ / volumeBytes_); i <= last; i++) {
+    const UInt64 length = std::min(volumeBytes_, newSize - i * volumeBytes_);
+    if (ftruncate64(parts_[i], static_cast<off64_t>(length)) != 0) {
+      outcome_->Fail(kIoError);
+      return E_FAIL;
+    }
+  }
+  size_ = newSize;
+  return S_OK;
+}
+
 Z7_COM7F_IMF(CFdOutStream::Write(const void *data, UInt32 size, UInt32 *processed)) {
   if (processed) *processed = 0;
-  ssize_t count;
-  do count = pwrite64(fd_, data, size, static_cast<off64_t>(position_));
-  while (count < 0 && errno == EINTR);
-  if (count < 0 || (count == 0 && size != 0)) {
-    outcome_->Fail(kIoError);
-    return E_FAIL;
+  if (size == 0) return S_OK;
+  RINOK(Grow(position_))
+  UInt32 done = 0;
+  while (done < size) {
+    const auto index = static_cast<size_t>(position_ / volumeBytes_);
+    const UInt64 offset = position_ % volumeBytes_;
+    RINOK(OpenUpTo(index))
+    const auto wanted = static_cast<size_t>(std::min<UInt64>(size - done, volumeBytes_ - offset));
+    const ssize_t count =
+        pwrite64(parts_[index], static_cast<const char *>(data) + done, wanted, static_cast<off64_t>(offset));
+    if (count < 0 && errno == EINTR) continue;
+    if (count <= 0) {
+      outcome_->Fail(kIoError);
+      return E_FAIL;
+    }
+    done += static_cast<UInt32>(count);
+    position_ += static_cast<UInt64>(count);
+    size_ = std::max(size_, position_);
+    if (processed) *processed = done;
   }
-  position_ += static_cast<UInt64>(count);
-  size_ = std::max(size_, position_);
-  if (processed) *processed = static_cast<UInt32>(count);
   return S_OK;
 }
 
@@ -304,7 +365,11 @@ Z7_COM7F_IMF(CFdOutStream::Seek(Int64 offset, UInt32 origin, UInt64 *newPosition
 }
 
 Z7_COM7F_IMF(CFdOutStream::SetSize(UInt64 newSize)) {
-  if (ftruncate64(fd_, static_cast<off64_t>(newSize)) != 0) {
+  if (newSize >= size_) return Grow(newSize);
+  // A part that was already handed over cannot be taken back, so the set would end with an empty file.
+  const size_t needed = newSize == 0 ? 1 : static_cast<size_t>((newSize - 1) / volumeBytes_) + 1;
+  if (needed < parts_.size()) return E_NOTIMPL;
+  if (ftruncate64(parts_.back(), static_cast<off64_t>(newSize - (needed - 1) * volumeBytes_)) != 0) {
     outcome_->Fail(kIoError);
     return E_FAIL;
   }
@@ -377,11 +442,46 @@ class CPassword {
   }
 };
 
-class COpenCallback Z7_final : public IArchiveOpenCallback, public ICryptoGetTextPassword, public CMyUnknownImp {
-  Z7_IFACES_IMP_UNK_2(IArchiveOpenCallback, ICryptoGetTextPassword)
+struct Volume {
+  UString name;
+  CMyComPtr<IInStream> stream;
+};
+
+class COpenCallback Z7_final :
+    public IArchiveOpenCallback,
+    public IArchiveOpenVolumeCallback,
+    public ICryptoGetTextPassword,
+    public CMyUnknownImp {
+  Z7_IFACES_IMP_UNK_3(IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword)
  public:
   CPassword password;
+  // Empty when the archive does not find its parts by name.
+  std::vector<Volume> volumes;
+  size_t first = 0;
+  bool lookupFailed = false;
+  UInt64 opened = 1;
 };
+
+Z7_COM7F_IMF(COpenCallback::GetProperty(PROPID propID, PROPVARIANT *value)) {
+  CPropVariant prop;
+  if (propID == kpidName && !volumes.empty()) prop = volumes[first].name;
+  prop.Detach(value);
+  return S_OK;
+}
+
+Z7_COM7F_IMF(COpenCallback::GetStream(const wchar_t *name, IInStream **inStream)) {
+  *inStream = nullptr;
+  for (const Volume &volume : volumes) {
+    if (!StringsAreEqualNoCase(volume.name, name)) continue;
+    CMyComPtr<IInStream> stream = volume.stream;
+    RINOK(stream->Seek(0, STREAM_SEEK_SET, nullptr))
+    *inStream = stream.Detach();
+    opened++;
+    return S_OK;
+  }
+  lookupFailed = true;
+  return S_FALSE;
+}
 
 Z7_COM7F_IMF(COpenCallback::SetTotal(const UInt64 *, const UInt64 *)) { return S_OK; }
 Z7_COM7F_IMF(COpenCallback::SetCompleted(const UInt64 *, const UInt64 *)) { return S_OK; }
@@ -581,11 +681,27 @@ HRESULT CreateHandler(const char *name, const GUID &iid, CMyComPtr<T> &handler) 
   return E_NOTIMPL;
 }
 
-const char *DetectFormat(int fd) {
+size_t ReadHead(const std::vector<jint> &fds, unsigned char *head, size_t size) {
+  size_t count = 0;
+  for (const jint fd : fds) {
+    off64_t offset = 0;
+    while (count < size) {
+      const ssize_t length = pread64(fd, head + count, size - count, offset);
+      if (length < 0 && errno == EINTR) continue;
+      if (length < 0) return count;
+      if (length == 0) break;
+      count += static_cast<size_t>(length);
+      offset += length;
+    }
+  }
+  return count;
+}
+
+const char *DetectFormat(const std::vector<jint> &fds) {
   unsigned char head[8] = {};
-  const ssize_t count = pread64(fd, head, sizeof(head), 0);
+  const size_t count = ReadHead(fds, head, sizeof(head));
   auto matches = [&](const char *signature, size_t size) {
-    return count >= static_cast<ssize_t>(size) && memcmp(head, signature, size) == 0;
+    return count >= size && memcmp(head, signature, size) == 0;
   };
   if (matches("7z\xBC\xAF\x27\x1C", 6)) return "7z";
   if (matches("Rar!\x1A\x07\x01\x00", 8)) return "Rar5";
@@ -595,9 +711,22 @@ const char *DetectFormat(int fd) {
   return nullptr;
 }
 
+// The first 32 bytes of a 7z file say where its index ends, which is also the end of the file.
+bool IsCutSevenZip(const std::vector<jint> &fds, UInt64 size) {
+  unsigned char head[32] = {};
+  if (ReadHead(fds, head, sizeof(head)) < sizeof(head)) return true;
+  UInt64 offset, length, end;
+  memcpy(&offset, head + 12, sizeof(offset));
+  memcpy(&length, head + 20, sizeof(length));
+  return !__builtin_add_overflow(offset, length, &end) && !__builtin_add_overflow(end, sizeof(head), &end) && end > size;
+}
+
 struct OpenArchive {
   CMyComPtr<IInArchive> handler;
-  const char *format;
+  // The next part, or the rest of the only file, is missing.
+  bool incomplete = false;
+  // The last part has no end mark, or a part could not be read at all.
+  bool cut = false;
 };
 
 bool BoolProperty(IInArchive *archive, UInt32 index, PROPID id) {
@@ -635,6 +764,37 @@ jlong ModifiedMillis(IInArchive *archive, UInt32 index) {
   return millis < kUnixEpochMillis ? -1 : static_cast<jlong>(millis - kUnixEpochMillis);
 }
 
+UInt32 ErrorFlags(IInArchive *archive) {
+  CPropVariant flags;
+  if (archive->GetArchiveProperty(kpidErrorFlags, &flags) != S_OK || flags.vt != VT_UI4) return 0;
+  return flags.ulVal;
+}
+
+bool NumberProperty(IInArchive *archive, PROPID id, UInt64 &value) {
+  CPropVariant prop;
+  return archive->GetArchiveProperty(id, &prop) == S_OK && ConvertPropVariantToUInt64(prop, value);
+}
+
+void CheckVolumes(OpenArchive &archive, bool isRar, const COpenCallback &callback) {
+  IInArchive *handler = archive.handler;
+  CPropVariant error;
+  if (callback.lookupFailed && handler->GetArchiveProperty(kpidError, &error) == S_OK && error.vt == VT_BSTR)
+    archive.incomplete = true;
+  if (!isRar) return;
+  UInt32 count = 0;
+  handler->GetNumberOfItems(&count);
+  if (count > 0 && BoolProperty(handler, 0, kpidSplitBefore)) archive.incomplete = true;
+  // The RAR5 handler ignores a part that does not start like an archive.
+  UInt64 volumes = 0;
+  if (NumberProperty(handler, kpidNumVolumes, volumes) && volumes < callback.opened) archive.cut = true;
+  UInt64 index = 0;
+  if (!NumberProperty(handler, kpidVolumeIndex, index)) return;
+  if (index != 0) archive.incomplete = true;
+  // 7-Zip only looks for a part it does not need when the previous one has no end mark. That is normal before
+  // RAR 3, which introduced both the mark and the volume number.
+  if (callback.lookupFailed) archive.cut = true;
+}
+
 CPropVariant ParseOption(const UString &text) {
   CPropVariant value;
   bool numeric = !text.IsEmpty() && text.Len() <= 9;
@@ -669,6 +829,12 @@ HRESULT ApplyOptions(JNIEnv *env, IOutArchive *archive, jobjectArray names, jobj
   return properties->SetProperties(pointers.data(), variants.data(), static_cast<UInt32>(count));
 }
 
+std::vector<jint> ToVector(JNIEnv *env, jintArray array) {
+  std::vector<jint> values(static_cast<size_t>(env->GetArrayLength(array)));
+  env->GetIntArrayRegion(array, 0, static_cast<jsize>(values.size()), values.data());
+  return values;
+}
+
 template <typename Body>
 HRESULT Guard(Body body) {
   try {
@@ -692,25 +858,41 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *) {
 
 #define NATIVE(type, name) JNIEXPORT type JNICALL Java_io_github_oloko64_morsa_engine_SevenZipNative_##name
 
-NATIVE(jstring, detect)(JNIEnv *env, jobject, jint fd) {
-  const char *format = DetectFormat(fd);
+NATIVE(jstring, detect)(JNIEnv *env, jobject, jintArray fds) {
+  const char *format = DetectFormat(ToVector(env, fds));
   return format ? env->NewStringUTF(format) : nullptr;
 }
 
-// Takes ownership of fd. Writes the archive handle to handleOut[0].
-NATIVE(jint, open)(JNIEnv *env, jobject, jint fd, jstring password, jlongArray handleOut) {
-  auto *streamSpec = new CFdInStream;
-  CMyComPtr<IInStream> stream = streamSpec;
-  if (!streamSpec->Init(fd)) return kIoError;
-  const char *format = DetectFormat(fd);
-  if (!format) return kUnsupported;
-
-  auto archive = std::make_unique<OpenArchive>();
-  archive->format = format;
+// Takes ownership of fds. Writes the archive handle to handleOut[0]. Without names, the files are read as a single
+// one. With names, the archive looks for its other parts by name and starts at the file with index first.
+NATIVE(jint, open)
+(JNIEnv *env, jobject, jintArray fds, jobjectArray names, jint first, jstring password, jlongArray handleOut) {
+  const std::vector<jint> files = ToVector(env, fds);
   auto *callbackSpec = new COpenCallback;
   CMyComPtr<IArchiveOpenCallback> callback = callbackSpec;
   callbackSpec->password.Set(env, password);
 
+  auto *streamSpec = new CFdInStream;
+  CMyComPtr<IInStream> stream = streamSpec;
+  bool readable = true;
+  for (size_t i = 0; i < files.size(); i++) {
+    if (names) {
+      if (i > 0) streamSpec = new CFdInStream;
+      auto name = static_cast<jstring>(env->GetObjectArrayElement(names, static_cast<jsize>(i)));
+      callbackSpec->volumes.push_back({ToUString(env, name), streamSpec});
+      env->DeleteLocalRef(name);
+    }
+    readable = streamSpec->Add(files[i]) && readable;
+  }
+  if (!readable) return kIoError;
+  const char *format = DetectFormat(files);
+  if (!format) return kUnsupported;
+  if (names) {
+    callbackSpec->first = static_cast<size_t>(first);
+    stream = callbackSpec->volumes[callbackSpec->first].stream;
+  }
+
+  auto archive = std::make_unique<OpenArchive>();
   const HRESULT result = Guard([&] {
     RINOK(CreateHandler(format, IID_IInArchive, archive->handler))
     const UInt64 scanSize = 0;
@@ -718,7 +900,14 @@ NATIVE(jint, open)(JNIEnv *env, jobject, jint fd, jstring password, jlongArray h
   });
   if (result != S_OK) {
     if (callbackSpec->password.asked) return password ? kWrongPassword : kPasswordRequired;
+    if (result == S_FALSE && strcmp(format, "7z") == 0 && IsCutSevenZip(files, streamSpec->size())) return kTruncated;
     return Outcome().Finish(env, result);
+  }
+  if (names) {
+    CheckVolumes(*archive, strncmp(format, "Rar", 3) == 0, *callbackSpec);
+  } else {
+    archive->incomplete =
+        ErrorFlags(archive->handler) & (kpv_ErrorFlags_UnexpectedEnd | kpv_ErrorFlags_UnconfirmedStart);
   }
   const auto handle = reinterpret_cast<jlong>(archive.release());
   env->SetLongArrayRegion(handleOut, 0, 1, &handle);
@@ -733,10 +922,12 @@ NATIVE(void, close)(JNIEnv *, jobject, jlong handle) {
 
 // True when 7-Zip could open the archive but found it incomplete or damaged.
 NATIVE(jboolean, isDamaged)(JNIEnv *, jobject, jlong handle) {
-  CPropVariant flags;
-  IInArchive *archive = reinterpret_cast<OpenArchive *>(handle)->handler;
-  if (archive->GetArchiveProperty(kpidErrorFlags, &flags) != S_OK || flags.vt != VT_UI4) return JNI_FALSE;
-  return flags.ulVal != 0;
+  const auto *archive = reinterpret_cast<OpenArchive *>(handle);
+  return archive->incomplete || archive->cut || ErrorFlags(archive->handler) != 0;
+}
+
+NATIVE(jboolean, isIncomplete)(JNIEnv *, jobject, jlong handle) {
+  return reinterpret_cast<OpenArchive *>(handle)->incomplete;
 }
 
 NATIVE(jint, count)(JNIEnv *, jobject, jlong handle) {
@@ -775,8 +966,7 @@ NATIVE(void, list)
 NATIVE(jint, extract)
 (JNIEnv *env, jobject, jlong handle, jintArray indices, jstring password, jlong maxBytes, jobject callback) {
   IInArchive *archive = reinterpret_cast<OpenArchive *>(handle)->handler;
-  std::vector<jint> selected(static_cast<size_t>(env->GetArrayLength(indices)));
-  env->GetIntArrayRegion(indices, 0, static_cast<jsize>(selected.size()), selected.data());
+  const std::vector<jint> selected = ToVector(env, indices);
 
   auto *spec = new CExtractCallback;
   CMyComPtr<IArchiveExtractCallback> extractCallback = spec;
@@ -798,16 +988,15 @@ NATIVE(jint, extract)
   return spec->outcome.Finish(env, result);
 }
 
-// Takes ownership of fd, which must be seekable.
+// Takes ownership of the files that the callback opens, which must be empty, writable and seekable.
 NATIVE(jint, create)
-(JNIEnv *env, jobject, jint fd, jstring format, jobjectArray optionNames, jobjectArray optionValues,
+(JNIEnv *env, jobject, jlong volumeBytes, jstring format, jobjectArray optionNames, jobjectArray optionValues,
  jobjectArray paths, jbooleanArray directories, jlongArray sizes, jlongArray times, jstring password,
  jobject callback) {
   auto *spec = new CUpdateCallback;
   CMyComPtr<IArchiveUpdateCallback> updateCallback = spec;
   auto *outSpec = new CFdOutStream;
   CMyComPtr<IOutStream> out = outSpec;
-  outSpec->Init(fd, &spec->outcome);
 
   const jsize count = env->GetArrayLength(paths);
   std::vector<jboolean> directoryValues(static_cast<size_t>(count));
@@ -830,9 +1019,16 @@ NATIVE(jint, create)
   spec->openMethod = env->GetMethodID(type, "openInput", "(I)I");
   spec->changedMethod = env->GetMethodID(type, "onSourceChanged", "(I)V");
   jmethodID progressMethod = env->GetMethodID(type, "onProgress", "(JJ)Z");
+  jmethodID volumeMethod = env->GetMethodID(type, "openVolume", "(I)I");
   if (env->ExceptionCheck()) return kFailed;
   spec->progress = std::make_unique<ProgressSink>(callbackRef.get(), progressMethod, spec->outcome);
   spec->password.Set(env, password);
+  outSpec->Init(static_cast<UInt64>(volumeBytes), &spec->outcome, [spec, volumeMethod](size_t index) {
+    JNIEnv *env = Env();
+    if (!env) return -1;
+    const jint fd = env->CallIntMethod(spec->callback, volumeMethod, static_cast<jint>(index));
+    return spec->outcome.CaptureException(env) ? -1 : fd;
+  });
 
   const char *formatChars = env->GetStringUTFChars(format, nullptr);
   const std::string formatName = formatChars;

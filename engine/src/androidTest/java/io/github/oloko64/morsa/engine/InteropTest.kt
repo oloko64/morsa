@@ -1,5 +1,8 @@
 package io.github.oloko64.morsa.engine
 
+import android.os.ParcelFileDescriptor
+import android.os.ParcelFileDescriptor.MODE_CREATE
+import android.os.ParcelFileDescriptor.MODE_READ_WRITE
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assume.assumeNotNull
 import org.junit.Test
@@ -52,6 +55,37 @@ class InteropTest {
         File(directory, "SHA256SUMS").writeText(
             files.map { (path, bytes) -> "${sha256(bytes)}  $path\n" }.joinToString(""),
         )
+        lab.delete()
+    }
+
+    /** These go to a folder of their own, because each part would otherwise be taken for an archive. */
+    @Test
+    fun exportSplitArchives() {
+        val target = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+        assumeNotNull(target)
+        val directory = File(target, "interop-split").apply { deleteRecursively(); mkdirs() }
+        val files = mapOf(
+            "text.txt" to List(20_000) { "line $it\n" }.joinToString("").encodeToByteArray(),
+            "random.bin" to Random(12).nextBytes(400_000),
+            "folder/ação 🦭.txt" to "olá".encodeToByteArray(),
+        )
+        val lab = Lab("interop-split")
+        fun export(name: String, content: Map<String, ByteArray>, options: CreateOptions, password: String? = null) {
+            val items = content.map { (path, bytes) -> lab.source(path, bytes) }
+            val openVolume = { index: Int ->
+                ParcelFileDescriptor.open(File(directory, VolumeNames.nameOf(name, index)), MODE_READ_WRITE or MODE_CREATE)
+            }
+            Archives.createSplit(100_000, openVolume, items, options, password)
+        }
+        export("plain.7z", files, SevenZipOptions())
+        export("encrypted-headers.7z", files, SevenZipOptions(), INTEROP_PASSWORD)
+        export("plain.zip", files, ZipOptions())
+        export("store.zip", files, ZipOptions(ZipMethod.Store, threads = 4))
+        export("encrypted.zip", files, ZipOptions(), INTEROP_PASSWORD)
+        export("plain.tar", files, TarOptions())
+        export("archive.tar.zst", files, TarOptions(StreamCompression.Zstd()))
+        export("random.bin.xz", files.filterKeys { it == "random.bin" }, SingleFileOptions(StreamCompression.Xz()))
+        File(directory, "SHA256SUMS").writeText(files.map { (path, bytes) -> "${sha256(bytes)}  $path\n" }.joinToString(""))
         lab.delete()
     }
 

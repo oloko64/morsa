@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import android.os.StatFs
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.util.Log
 import io.github.oloko64.morsa.engine.ArchiveEntry
 import io.github.oloko64.morsa.engine.OutputSink
 import java.io.File
@@ -33,15 +34,19 @@ internal interface Output : OutputSink {
     fun discard()
 }
 
-private const val STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+internal const val STORAGE_AUTHORITY = "com.android.externalstorage.documents"
 
 /**
  * Grants no access to [documentId]: Morsa may not hold any itself, and the system file app does not need it. Clearing the
  * task makes a file app that is already open show this folder instead of the one it showed before.
  */
-private fun folderIntent(authority: String?, documentId: String) = Intent(Intent.ACTION_VIEW)
+internal fun folderIntent(authority: String?, documentId: String) = Intent(Intent.ACTION_VIEW)
     .setDataAndType(DocumentsContract.buildDocumentUri(authority, documentId), Document.MIME_TYPE_DIR)
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+/** Null means Download/Morsa. */
+internal fun destinationFor(context: Context, folder: Uri?): Destination =
+    if (folder == null) DownloadDestination() else TreeDestination(context, folder)
 
 /** Apps may create files in Download through plain paths without any permission since Android 11. */
 internal class DownloadDestination : Destination {
@@ -131,10 +136,15 @@ internal class TreeDestination(private val context: Context, private val tree: U
 
     override fun open(layout: OutputLayout): Output = TreeOutput(layout)
 
-    private fun displayName(uri: Uri): String =
+    private fun displayName(uri: Uri): String = try {
         resolver.query(uri, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
-        } ?: uri.lastPathSegment.orEmpty()
+        }
+    } catch (e: Exception) {
+        // The folder may be gone. That matters when something is written to it, not when it is only named.
+        Log.w("Morsa", "Could not read the name of the folder", e)
+        null
+    } ?: uri.lastPathSegment.orEmpty()
 
     private inner class TreeOutput(private val layout: OutputLayout) : Output {
         private var created: Uri? = null

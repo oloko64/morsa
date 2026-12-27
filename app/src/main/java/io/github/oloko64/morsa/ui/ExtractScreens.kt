@@ -21,6 +21,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +51,8 @@ import io.github.oloko64.morsa.extract.Skipped
 
 private const val SKIPPED_SHOWN = 20
 
+private const val MISSING_SHOWN = 10
+
 @Composable
 internal fun ScreenColumn(centered: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxSize()) {
@@ -69,20 +72,20 @@ internal fun ScreenColumn(centered: Boolean = false, content: @Composable Column
 }
 
 @Composable
-private fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineSmall)
+internal fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineSmall)
 
 @Composable
-private fun Supporting(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Supporting(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Actions(content: @Composable () -> Unit) = Row(
+internal fun Actions(content: @Composable () -> Unit) = Row(
     Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     verticalAlignment = Alignment.CenterVertically,
 ) { content() }
 
 @Composable
-private fun Progress(fraction: Float?) {
+internal fun Progress(fraction: Float?) {
     if (fraction == null) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
     } else {
@@ -91,7 +94,7 @@ private fun Progress(fraction: Float?) {
 }
 
 @Composable
-private fun formatSize(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
+internal fun formatSize(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
 
 @Composable
 internal fun OpeningScreen(state: ExtractState.Opening, onCancel: () -> Unit) = ScreenColumn {
@@ -133,9 +136,27 @@ internal fun PasswordScreen(state: ExtractState.PasswordNeeded, onSubmit: (Strin
     }
 
 @Composable
+internal fun PartsScreen(state: ExtractState.PartsNeeded, onChoose: () -> Unit, onClose: () -> Unit) = ScreenColumn {
+    Title(stringResource(R.string.parts_title))
+    Supporting(state.name)
+    Text(stringResource(R.string.parts_message))
+    if (state.missing.isNotEmpty()) {
+        Text(stringResource(R.string.parts_missing))
+        state.missing.take(MISSING_SHOWN).forEach { Supporting(it) }
+        val more = state.missing.size - MISSING_SHOWN
+        if (more > 0) Supporting(stringResource(R.string.skipped_more, more))
+    }
+    Actions {
+        TextButton(onClose) { Text(stringResource(R.string.cancel)) }
+        Button(onChoose) { Text(stringResource(R.string.parts_choose)) }
+    }
+}
+
+@Composable
 internal fun ReadyScreen(
     state: ExtractState.Ready,
     onExtract: () -> Unit,
+    onView: () -> Unit,
     onChangeFolder: () -> Unit,
     onClose: () -> Unit,
 ) = ScreenColumn {
@@ -157,6 +178,7 @@ internal fun ReadyScreen(
             TextButton(onChangeFolder) { Text(stringResource(R.string.change_folder)) }
         }
     }
+    OutlinedButton(onView, Modifier.fillMaxWidth()) { Text(stringResource(R.string.viewer_open)) }
     if (!state.hasSpace) {
         Warning(stringResource(R.string.warning_space, size.orEmpty()))
     } else if (state.isSuspicious) {
@@ -164,12 +186,14 @@ internal fun ReadyScreen(
     }
     Actions {
         TextButton(onClose) { Text(stringResource(R.string.close)) }
-        Button(onExtract, enabled = state.hasSpace) { Text(stringResource(R.string.extract)) }
+        Button(onExtract, enabled = state.hasSpace) {
+            Text(stringResource(if (state.hasSelection) R.string.viewer_extract_all else R.string.extract))
+        }
     }
 }
 
 @Composable
-private fun Warning(text: String) = Card(
+internal fun Warning(text: String) = Card(
     Modifier.fillMaxWidth(),
     colors = CardDefaults.cardColors(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer),
 ) { Text(text, Modifier.padding(16.dp)) }
@@ -243,7 +267,8 @@ private fun SkippedList(skipped: List<Skipped>) = Card(Modifier.fillMaxWidth()) 
 internal fun FailedScreen(state: ExtractState.Failed, onExtractAnyway: () -> Unit, onClose: () -> Unit) = ScreenColumn {
     val message = when (state.problem) {
         Problem.NOT_AN_ARCHIVE -> R.string.problem_not_archive
-        Problem.DAMAGED -> R.string.problem_damaged
+        Problem.MIXED_ARCHIVES -> R.string.problem_mixed_archives
+                Problem.DAMAGED -> R.string.problem_damaged
         Problem.CANNOT_READ -> R.string.problem_cannot_read
         Problem.CANNOT_WRITE -> R.string.problem_cannot_write
         Problem.NO_SPACE -> R.string.problem_no_space

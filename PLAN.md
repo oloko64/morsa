@@ -2,7 +2,7 @@
 
 An Android app that compresses and extracts as many archive formats as is practical, with detailed options for each format and sensible saved defaults.
 
-Status: steps 1 and 2 are complete. Step 3 is next. The name and icon are approved.
+Status: all six steps are complete. The name and icon are approved.
 
 ## Name
 
@@ -35,7 +35,7 @@ Morsa does not include its own file browser. It uses the one built into Android,
 | Another installed file app, through the Android app chooser | Yes, if that app supports it | No |
 | Share or "Open with" from any app | Yes | No, in most file apps |
 
-- The home screen has **Compress** and **Extract** buttons. Both open the preferred picker.
+- The home screen has buttons to extract an archive, compress files and compress a folder. The first two open the preferred picker.
 - A setting selects the preferred picker: system picker, another app, or ask every time.
 - Folder selection always uses the system picker, because in practice other file apps do not provide folder access to apps.
 
@@ -133,10 +133,8 @@ Morsa handles important files, so damaged or incomplete data must never look lik
 - The app never deletes or changes the original files.
 - Damaged content, a wrong checksum, a truncated archive or missing files are always reported as an error.
 - Creating an archive fails when a source file changes while it is being read, or when two files would have the same path.
-- After creating an archive, the app reads it back and compares the checksum of every file with the original. This is on by default. Until it finishes, the archive is not shown as complete.
+- After creating an archive, the app reads it back and compares every file with the original, byte by byte. This is on by default. Until it finishes, the archive is not shown as complete.
 - An archive is written under a temporary name and renamed only when it is complete.
-
-The first three rules are enforced or tested in the engine now. The last two belong to step 3.
 
 Plain tar is an exception: the format has no checksum for file contents, so damage inside a file cannot be detected. The app recommends a compressed format or 7z instead.
 
@@ -233,7 +231,7 @@ Results:
 - On the Galaxy S20+ (Android 13), all screen tests except the picker test pass, and so do all 252 engine tests. The picker test is skipped on phones, because the picker shows personal files.
 - The picker test needs Android 11 or later, so picking on Android 10 is not tested.
 
-### 3. Compress
+### 3. Compress (done)
 
 - Accept files from every entry point and folders from the system picker.
 - Build the Compress screen with the Advanced and encryption options for every format.
@@ -242,26 +240,43 @@ Results:
 
 Done when archives created with each method and encryption option open correctly in desktop tools, and a deliberately damaged result is caught by the verification.
 
-### 4. Saved defaults and settings
+Decisions made while building it:
+
+- The temporary name ends in `.morsa-part`. Leftovers of an interrupted job are deleted at the next start, but only in `Download/Morsa`.
+- Cloud folders cannot seek or rename reliably, so the archive is built in the app cache, copied, and read back once more.
+- Automatic threads use at most half of the free memory. A choice that needs more than the free memory is blocked.
+- Changing the level also moves the dictionary to a matching size. It can still be changed afterwards.
+- Share offers two entries: "Extract with Morsa" and "Compress with Morsa".
+- Access to the chosen files is handed to the foreground service, so a job continues after its screen is closed.
+
+### 4. Saved defaults and settings (done)
 
 - Save and reset defaults for each format.
 - Add settings for the preferred picker, default format and output folder.
 
 Done when saved defaults survive an app restart, reset works, and no password is written to storage.
 
-### 5. Archive viewer
+### 5. Archive viewer (done)
 
 - List and navigate archive contents without extracting everything.
 - Extract selected files and folders.
 
 Done when a partial extraction writes only the selected items.
 
-### 6. Split archives and languages
+The password, size and space checks only consider the selected items. Blocked entries, such as links and unsafe paths, are shown but cannot be selected.
+
+### 6. Split archives and languages (done)
 
 - Create and extract split archives where the engine allows it.
 - Provide Portuguese and English text.
 
 Done when split archives work for the supported formats and all text exists in both languages.
+
+- Every creation format can be split into numbered parts such as `photos.7z.001`, with up to 500 parts.
+- Numbered parts, RAR volumes and `.z01` zip sets can be opened. Android only gives access to the files that the user chooses, so Morsa asks for missing parts.
+- Self-extracting `.exe` archives are not supported.
+- RAR volumes were only tested with small uncompressed sets built by a script, because no original samples were available.
+- In ar, lha and very old RAR sets, a missing last part cannot be noticed when the cut falls exactly between two files.
 
 ## Development environment
 

@@ -12,6 +12,7 @@ internal object SevenZipNative {
     }
 
     interface CreateCallback {
+        fun openVolume(index: Int): Int
         fun openInput(index: Int): Int
         fun onSourceChanged(index: Int)
         fun onProgress(completed: Long, total: Long): Boolean
@@ -28,6 +29,7 @@ internal object SevenZipNative {
         const val IO_ERROR = 7
         const val OUT_OF_MEMORY = 8
         const val INVALID_OPTIONS = 9
+        const val TRUNCATED = 11
     }
 
     object Flag {
@@ -36,15 +38,16 @@ internal object SevenZipNative {
         const val LINK = 4
     }
 
-    external fun detect(fd: Int): String?
-    external fun open(fd: Int, password: String?, handleOut: LongArray): Int
+    external fun detect(fds: IntArray): String?
+    external fun open(fds: IntArray, names: Array<String>?, first: Int, password: String?, handleOut: LongArray): Int
     external fun close(handle: Long)
     external fun isDamaged(handle: Long): Boolean
+    external fun isIncomplete(handle: Long): Boolean
     external fun count(handle: Long): Int
     external fun list(handle: Long, paths: Array<String?>, sizes: LongArray, times: LongArray, flags: IntArray)
     external fun extract(handle: Long, indices: IntArray, password: String?, maxBytes: Long, callback: ExtractCallback): Int
     external fun create(
-        fd: Int,
+        volumeBytes: Long,
         format: String,
         optionNames: Array<String>,
         optionValues: Array<String>,
@@ -60,7 +63,7 @@ internal object SevenZipNative {
         throw when (status) {
             Status.OK -> return
             Status.UNSUPPORTED -> ArchiveException.Unsupported()
-            Status.CORRUPT -> ArchiveException.Corrupt()
+            Status.CORRUPT, Status.TRUNCATED -> ArchiveException.Corrupt()
             Status.PASSWORD_REQUIRED -> ArchiveException.PasswordRequired()
             Status.WRONG_PASSWORD -> ArchiveException.WrongPassword()
             Status.CANCELLED -> ArchiveException.Cancelled()

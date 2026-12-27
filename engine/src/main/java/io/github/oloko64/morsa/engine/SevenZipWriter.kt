@@ -4,23 +4,26 @@ import android.os.ParcelFileDescriptor
 
 internal object SevenZipWriter {
     fun create(
-        output: ParcelFileDescriptor,
+        volumeBytes: Long,
+        openVolume: (Int) -> ParcelFileDescriptor,
         items: List<SourceItem>,
         options: SevenZipOptions,
         password: String?,
         progress: ProgressListener,
-    ) = create(output, "7z", items, sevenZipProperties(options, password != null), password, progress)
+    ) = create(volumeBytes, openVolume, "7z", items, sevenZipProperties(options, password != null), password, progress)
 
     fun create(
-        output: ParcelFileDescriptor,
+        volumeBytes: Long,
+        openVolume: (Int) -> ParcelFileDescriptor,
         items: List<SourceItem>,
         options: ZipOptions,
         password: String?,
         progress: ProgressListener,
-    ) = create(output, "zip", items, zipProperties(options, password != null), password, progress)
+    ) = create(volumeBytes, openVolume, "zip", items, zipProperties(options, password != null), password, progress)
 
     private fun create(
-        output: ParcelFileDescriptor,
+        volumeBytes: Long,
+        openVolume: (Int) -> ParcelFileDescriptor,
         format: String,
         items: List<SourceItem>,
         properties: Map<String, String>,
@@ -28,13 +31,14 @@ internal object SevenZipWriter {
         progress: ProgressListener,
     ) {
         val callback = object : SevenZipNative.CreateCallback {
+            override fun openVolume(index: Int) = openVolume.invoke(index).detachFd()
             override fun openInput(index: Int) = items[index].open().detachFd()
             override fun onSourceChanged(index: Int): Unit = throw ArchiveException.SourceChanged(items[index].path)
             override fun onProgress(completed: Long, total: Long) = progress.onProgress(completed, total)
         }
         SevenZipNative.check(
             SevenZipNative.create(
-                fd = output.detachFd(),
+                volumeBytes = volumeBytes,
                 format = format,
                 optionNames = properties.keys.toTypedArray(),
                 optionValues = properties.values.toTypedArray(),

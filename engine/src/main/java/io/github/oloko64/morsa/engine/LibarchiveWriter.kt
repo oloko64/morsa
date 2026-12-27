@@ -18,20 +18,19 @@ internal object LibarchiveWriter {
 
     // GNU tar headers keep names byte for byte. libarchive normalizes accents when it reads pax headers.
     fun createTar(
-        output: ParcelFileDescriptor,
+        output: ArchiveOutput,
         items: List<SourceItem>,
         compression: StreamCompression,
         progress: ProgressListener,
     ) = create(output, items, compression, progress, Archive::writeSetFormatGnutar)
 
     fun createSingleFile(
-        output: ParcelFileDescriptor,
+        output: ArchiveOutput,
         items: List<SourceItem>,
         compression: StreamCompression,
         progress: ProgressListener,
     ) {
         if (items.size != 1 || items[0].isDirectory || compression == StreamCompression.None) {
-            output.close()
             throw ArchiveException.InvalidOptions()
         }
         if (compression is StreamCompression.Lz4 && items[0].size == 0L) {
@@ -42,9 +41,9 @@ internal object LibarchiveWriter {
     }
 
     // libarchive crashes when an lz4 stream ends without any data.
-    private fun createEmptyLz4(output: ParcelFileDescriptor, item: SourceItem) = output.use {
+    private fun createEmptyLz4(output: ArchiveOutput, item: SourceItem) {
         item.open().use { input -> requireEnd(input, item) }
-        Os.write(output.fileDescriptor, ByteBuffer.wrap(EMPTY_LZ4_FRAME))
+        output.write(ByteBuffer.wrap(EMPTY_LZ4_FRAME))
     }
 
     private fun requireEnd(input: ParcelFileDescriptor, item: SourceItem) {
@@ -54,13 +53,14 @@ internal object LibarchiveWriter {
     }
 
     private fun create(
-        output: ParcelFileDescriptor,
+        output: ArchiveOutput,
         items: List<SourceItem>,
         compression: StreamCompression,
         progress: ProgressListener,
         setFormat: (Long) -> Unit,
-    ) = output.use {
+    ) {
         val archive = Archive.writeNew()
+        var failure: Throwable? = null
         var finished = false
         try {
             Archive.setCharset(archive, LibarchiveReader.UTF_8)
@@ -71,12 +71,25 @@ internal object LibarchiveWriter {
             } catch (e: NativeException) {
                 throw ArchiveException.InvalidOptions(e)
             }
-            Archive.writeOpenFd(archive, output.fd)
+            Archive.writeSetBytesPerBlock(archive, BUFFER_SIZE)
+            Archive.writeOpen<Any?>(archive, null, null, { _, _, data ->
+                try {
+                    output.write(data)
+                } catch (e: Throwable) {
+                    // libarchive replaces exceptions from callbacks with its own.
+                    failure = e
+                    throw NativeException(Archive.ERRNO_FATAL, e.message, e)
+                }
+            }, null)
             writeItems(archive, items, progress)
             Archive.writeClose(archive)
             finished = true
         } catch (e: NativeException) {
-            throw ArchiveException.Failed(e.message ?: "libarchive failed", e)
+            throw when (val cause = failure) {
+                null -> ArchiveException.Failed(e.message ?: "libarchive failed", e)
+                is ErrnoException -> ArchiveException.Failed("Could not read or write a file", cause)
+                else -> cause
+            }
         } catch (e: ErrnoException) {
             throw ArchiveException.Failed("Could not read or write a file", e)
         } finally {

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_open">View contents</string>
+    <string name="viewer_extract_all">Extract all</string>
+    <string name="viewer_up">Up one folder</string>
+    <string name="viewer_back">Back to the archive</string>
+    <string name="viewer_select_all">Select everything in this folder</string>
+    <string name="viewer_select">Select %1$s</string>
+    <string name="viewer_clear">Clear</string>
+    <string name="viewer_extract">Extract selected</string>
+    <string name="viewer_destination">To %1$s</string>
+    <string name="viewer_nothing_selected">Nothing selected</string>
+    <string name="viewer_size_unknown">size unknown</string>
+    <string name="viewer_empty">This folder is empty.</string>
+    <string name="viewer_blocked_path">Blocked: tries to write outside the folder</string>
+    <string name="viewer_blocked_link">Blocked: phone storage does not support links</string>
+    <plurals name="viewer_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="viewer_files_selected">
+        <item quantity="one">%1$d file selected</item>
+        <item quantity="other">%1$d files selected</item>
+    </plurals>
+    <plurals name="viewer_folders_selected">
+        <item quantity="one">%1$d folder selected</item>
+        <item quantity="other">%1$d folders selected</item>
+    </plurals>
+</resources>

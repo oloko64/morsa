@@ -1,7 +1,5 @@
 package io.github.oloko64.morsa.engine
 
-import android.os.ParcelFileDescriptor
-
 internal class SevenZipReader private constructor(
     private val handle: Long,
     override val formatName: String,
@@ -99,9 +97,23 @@ internal class SevenZipReader private constructor(
             else -> FailureReason.CORRUPT
         }
 
-        fun open(file: ParcelFileDescriptor, format: String, password: String?): SevenZipReader {
+        /** With [names], the archive finds its parts by name, starting at the part with index [first]. */
+        fun open(
+            input: ArchiveInput,
+            format: String,
+            password: String?,
+            names: List<String>? = null,
+            first: Int = 0,
+        ): SevenZipReader {
             val handle = LongArray(1)
-            SevenZipNative.check(SevenZipNative.open(file.detachFd(), password, handle))
+            val partMayBeMissing = input.isSplit && (names != null || input.lastPartMayBeMissing)
+            val status = SevenZipNative.open(input.detachFds(), names?.toTypedArray(), first, password, handle)
+            if (status == SevenZipNative.Status.TRUNCATED && partMayBeMissing) throw ArchiveException.MissingVolume()
+            SevenZipNative.check(status)
+            if (partMayBeMissing && SevenZipNative.isIncomplete(handle[0])) {
+                SevenZipNative.close(handle[0])
+                throw ArchiveException.MissingVolume()
+            }
             return SevenZipReader(handle[0], format, password)
         }
     }

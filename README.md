@@ -5,18 +5,21 @@
 </div>
 
 > [!NOTE]
-> Morsa is in early development. The archive engines work, but there are no compress or extract screens yet. The features below describe the goal. See the [implementation plan](PLAN.md) for details.
+> Morsa is in early development, and no version has been released yet. See the [implementation plan](PLAN.md) for details.
 
 *Morsa* is Portuguese for both "walrus" and "vise", the tool that squeezes things.
 
-## Planned features
+## Features
 
 - **Many formats:** create 7z, zip, tar and compressed tar archives, and extract those plus RAR, ISO, CAB and more.
 - **Detailed options:** choose the method, level, dictionary size, solid blocks and threads, depending on the format.
 - **Strong encryption:** AES-256 for 7z and zip, with optional header encryption in 7z to hide file names.
 - **Saved defaults:** each format remembers its own settings. Passwords are never saved.
 - **Archive viewer:** look inside an archive and extract only what you need.
+- **Split archives:** create numbered parts of any size, and open numbered parts, RAR volumes and `.z01` zip sets.
+- **Checked results:** each new archive is compared with the original files before it is shown as complete.
 - **Works with your file app:** pick files with the Android picker or another installed file app, or share them to Morsa.
+- **English and Portuguese.**
 - **Minimal permissions:** no "All files access" permission.
 
 ## Formats
@@ -38,15 +41,6 @@ Creating RAR archives is not possible because the format is proprietary.
 - Android 10 (API 29) or later
 - [7-Zip](https://github.com/ip7z/7zip) for 7z, zip, RAR and XAR
 - [libarchive](https://github.com/libarchive/libarchive), through [libarchive-android](https://github.com/zhanghai/libarchive-android), for the other formats
-
-## Roadmap
-
-- [x] Project setup and archive engines
-- [x] Extract
-- [ ] Compress
-- [ ] Saved defaults and settings
-- [ ] Archive viewer
-- [ ] Split archives, Portuguese and English
 
 ## Building
 
@@ -71,7 +65,7 @@ Run the engine and screen tests on a connected, unlocked device or emulator:
 Check the archives created by those tests with desktop tools (7-Zip, unzip, GNU tar, bsdtar, gzip, bzip2, xz, zstd and lz4):
 
 ```bash
-scripts/verify-interop.sh "$(dirname "$(find engine/build/outputs/connected_android_test_additional_output -name SHA256SUMS | head -1)")"
+scripts/verify-interop.sh "$(dirname "$(find engine/build/outputs/connected_android_test_additional_output -path '*/interop/SHA256SUMS' | head -1)")"
 ```
 
 ### Releases

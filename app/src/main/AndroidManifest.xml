@@ -27,9 +27,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- Many file apps report formats that Android does not know, such as .zst, as octet-stream. -->
-            <intent-filter>
+            <intent-filter android:label="@string/share_extract">
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />
@@ -77,8 +78,21 @@
             </intent-filter>
         </activity>
 
+        <activity-alias
+            android:name=".CompressActivity"
+            android:exported="true"
+            android:label="@string/share_compress"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity-alias>
+
         <service
-            android:name=".extract.ExtractService"
+            android:name=".job.JobService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
     </application>

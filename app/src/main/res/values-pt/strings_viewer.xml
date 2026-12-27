@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_open">Ver conteúdo</string>
+    <string name="viewer_extract_all">Extrair tudo</string>
+    <string name="viewer_up">Subir uma pasta</string>
+    <string name="viewer_back">Voltar ao arquivo compactado</string>
+    <string name="viewer_select_all">Selecionar tudo nesta pasta</string>
+    <string name="viewer_select">Selecionar %1$s</string>
+    <string name="viewer_clear">Limpar</string>
+    <string name="viewer_extract">Extrair seleção</string>
+    <string name="viewer_destination">Para %1$s</string>
+    <string name="viewer_nothing_selected">Nada selecionado</string>
+    <string name="viewer_size_unknown">tamanho desconhecido</string>
+    <string name="viewer_empty">Esta pasta está vazia.</string>
+    <string name="viewer_blocked_path">Bloqueado: tenta gravar fora da pasta</string>
+    <string name="viewer_blocked_link">Bloqueado: o armazenamento do celular não aceita links</string>
+    <plurals name="viewer_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="many">%1$d itens</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
+    <plurals name="viewer_files_selected">
+        <item quantity="one">%1$d arquivo selecionado</item>
+        <item quantity="many">%1$d arquivos selecionados</item>
+        <item quantity="other">%1$d arquivos selecionados</item>
+    </plurals>
+    <plurals name="viewer_folders_selected">
+        <item quantity="one">%1$d pasta selecionada</item>
+        <item quantity="many">%1$d pastas selecionadas</item>
+        <item quantity="other">%1$d pastas selecionadas</item>
+    </plurals>
+</resources>

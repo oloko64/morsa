@@ -86,7 +86,7 @@ jobs:
           script: ./gradlew connectedDebugAndroidTest
       - name: Open the created archives with desktop tools
         run: |
-          sums=$(find engine/build/outputs/connected_android_test_additional_output -name SHA256SUMS | head -1)
+          sums=$(find engine/build/outputs/connected_android_test_additional_output -path '*/interop/SHA256SUMS' | head -1)
           test -n "$sums"
           scripts/verify-interop.sh "$(dirname "$sums")"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
