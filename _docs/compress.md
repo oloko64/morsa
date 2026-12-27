@@ -1,0 +1,52 @@
+# Compress
+
+Code: [`app/src/main/java/io/github/oloko64/morsa/compress`](../app/src/main/java/io/github/oloko64/morsa/compress). Screens: [`ui/CompressScreens.kt`](../app/src/main/java/io/github/oloko64/morsa/ui/CompressScreens.kt) and [`ui/OptionsForm.kt`](../app/src/main/java/io/github/oloko64/morsa/ui/OptionsForm.kt).
+
+| File | Role |
+|---|---|
+| `CompressController.kt` | Runs the job and owns the state |
+| `CompressState.kt` | States, problems and the `Draft` that the user edits |
+| `ArchiveFormat.kt` | Formats, the values offered on screen (`Choices`) and their storage as text (`OptionsCodec`) |
+| `Preset.kt` | The two profiles and the options they remember |
+| `Sources.kt` | Lists the chosen files and folders, and copies streams that are not seekable |
+| `ArchiveOutput.kt` | Writes the archive under a temporary name and renames it |
+| `MemoryEstimate.kt` | Memory needed for a choice, and automatic threads |
+
+## Flow
+
+`Idle` → `Collecting` → `Editing(draft)` → `Running` → `Finished` or `Failed`
+
+1. `add` lists the sources and creates a `Draft` from the last used options.
+2. `start` writes the archive with a temporary name.
+3. If the check is on, the archive is read back and compared with the originals.
+4. `commit` gives the archive its final name. An existing name gets a number, such as `trip (1).7z`.
+5. The options are remembered.
+
+Any error or cancellation deletes the output. The user returns to the same draft, except when the first files could not be read.
+
+## Where the archive is written
+
+`ArchiveOutput.open` chooses one of three classes:
+
+| Class | Destination | Method |
+|---|---|---|
+| `FileOutput` | `Download/Morsa` | Plain files |
+| `DocumentOutput` | A folder on the phone or a memory card | Documents, renamed at the end |
+| `StagedOutput` | A cloud folder | Built in the cache, uploaded, then read back and compared |
+
+Temporary names contain `.morsa-part`. Leftovers are deleted at the next start, but only in `Download/Morsa`.
+
+## Last used options
+
+- `Profile.SINGLE_FILE` is for exactly one file. `Profile.GROUP` is for a folder or more than one file.
+- Each profile keeps its last format, and the last options of every format.
+- They are saved only after an archive is complete.
+- Never saved: password, name, sources, split size, a folder chosen for one archive, a check turned off for one archive, and ZipCrypto.
+- `Draft.withSources` handles a change of profile while the user is editing. Untouched options are replaced by those of the new profile. Changed options are kept, and a single-file format becomes the matching tar format.
+
+## Memory and threads
+
+- `budget` is the free memory above the Android low-memory threshold. It is at most half of the total memory and at least 64 MiB.
+- `withThreads` replaces automatic threads with the highest number that uses at most half of the budget.
+- `verdict` returns `TIGHT` above half of the budget, which shows a warning, and `TOO_MUCH` above all of it, which blocks the job.
+- The LZMA formula follows the 7-Zip desktop app. The zstd numbers were fitted to measurements, and `CompressRulesTest` checks them. Measure again when the zstd version changes.
