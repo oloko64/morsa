@@ -1,11 +1,13 @@
 package io.github.oloko64.morsa.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,12 +22,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,8 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -65,7 +65,7 @@ internal fun ViewerScreen(
     onToggle: (ArchiveTree.Node) -> Unit,
     onClear: () -> Unit,
     onExtract: () -> Unit,
-) = Surface(Modifier.fillMaxSize()) {
+) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
     val folder = state.folder
     val scrollPositions = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -82,7 +82,6 @@ internal fun ViewerScreen(
                 enabled = folder.isSelectable && state.selection.stateOf(folder) != Selected.ALL,
             ) { Symbol(R.drawable.ic_select_all, stringResource(R.string.viewer_select_all)) }
         }
-        HorizontalDivider()
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (folder.children.isEmpty()) {
                 Text(
@@ -92,26 +91,26 @@ internal fun ViewerScreen(
                 )
             }
             scrollPositions.SaveableStateProvider(folder.id) {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(folder.children, key = { it.id }, contentType = { it.isFolder }) { node ->
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    itemsIndexed(folder.children, key = { _, node -> node.id }, contentType = { _, node -> node.isFolder }) { i, node ->
                         val selected = state.selection.stateOf(node)
+                        val shape = rowShape(isFirst = i == 0, isLast = i == folder.children.lastIndex)
                         when {
-                            node.isFolder -> FolderRow(node, selected, { onEnter(node) }, { onToggle(node) })
-                            node.blocked != null -> BlockedRow(node, node.blocked)
-                            else -> FileRow(node, selected == Selected.ALL) { onToggle(node) }
+                            node.isFolder -> FolderRow(node, selected, shape, { onEnter(node) }, { onToggle(node) })
+                            node.blocked != null -> BlockedRow(node, node.blocked, shape)
+                            else -> FileRow(node, selected == Selected.ALL, shape) { onToggle(node) }
                         }
                     }
                 }
             }
         }
-        HorizontalDivider()
         SelectionBar(state, onClear, onExtract)
     }
 }
-
-@Composable
-private fun Symbol(@DrawableRes icon: Int, description: String?, tint: Color = LocalContentColor.current) =
-    Icon(painterResource(icon), description, Modifier.size(24.dp), tint)
 
 @Composable
 private fun Breadcrumbs(
@@ -147,13 +146,15 @@ private fun Name(name: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FolderRow(node: ArchiveTree.Node, selected: Selected, onEnter: () -> Unit, onToggle: () -> Unit) {
+private fun FolderRow(node: ArchiveTree.Node, selected: Selected, shape: Shape, onEnter: () -> Unit, onToggle: () -> Unit) {
     val items = pluralStringResource(R.plurals.viewer_items, node.children.size, node.children.size)
     val description = stringResource(R.string.viewer_select, node.name)
     NodeRow(
         node = node,
         details = items + stringResource(R.string.separator) + sizeOf(node),
         icon = R.drawable.ic_folder,
+        shape = shape,
+        isSelected = selected == Selected.ALL,
         modifier = Modifier.clickable(onClickLabel = stringResource(R.string.open_folder), onClick = onEnter),
     ) {
         TriStateCheckbox(
@@ -170,32 +171,51 @@ private fun FolderRow(node: ArchiveTree.Node, selected: Selected, onEnter: () ->
 }
 
 @Composable
-private fun FileRow(node: ArchiveTree.Node, isSelected: Boolean, onToggle: () -> Unit) = NodeRow(
+private fun FileRow(node: ArchiveTree.Node, isSelected: Boolean, shape: Shape, onToggle: () -> Unit) = NodeRow(
     node = node,
     details = sizeOf(node),
     icon = R.drawable.ic_file,
+    shape = shape,
+    isSelected = isSelected,
     modifier = Modifier.toggleable(isSelected, role = Role.Checkbox) { onToggle() },
 ) { Checkbox(isSelected, onCheckedChange = null) }
 
 @Composable
-private fun BlockedRow(node: ArchiveTree.Node, reason: FailureReason) = NodeRow(
+private fun BlockedRow(node: ArchiveTree.Node, reason: FailureReason, shape: Shape) = NodeRow(
     node = node,
     details = stringResource(
         if (reason == FailureReason.LINK) R.string.viewer_blocked_link else R.string.viewer_blocked_path,
     ),
     icon = R.drawable.ic_file,
+    shape = shape,
+    isSelected = false,
     modifier = Modifier.semantics(mergeDescendants = true) { disabled() },
 ) { Symbol(R.drawable.ic_block, null, MaterialTheme.colorScheme.error) }
+
+@Composable
+private fun rowShape(isFirst: Boolean, isLast: Boolean): Shape {
+    val inner = MaterialTheme.shapes.extraSmall
+    val outer = MaterialTheme.shapes.largeIncreased
+    return RoundedCornerShape(
+        topStart = if (isFirst) outer.topStart else inner.topStart,
+        topEnd = if (isFirst) outer.topEnd else inner.topEnd,
+        bottomEnd = if (isLast) outer.bottomEnd else inner.bottomEnd,
+        bottomStart = if (isLast) outer.bottomStart else inner.bottomStart,
+    )
+}
 
 @Composable
 private fun NodeRow(
     node: ArchiveTree.Node,
     details: String,
     @DrawableRes icon: Int,
+    shape: Shape,
+    isSelected: Boolean,
     modifier: Modifier,
     mark: @Composable () -> Unit,
 ) = Row(
-    modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, end = 16.dp),
+    Modifier.clip(shape).background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else rowColor).then(modifier)
+        .fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 16.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -216,17 +236,17 @@ private fun sizeOf(node: ArchiveTree.Node) =
 
 @Composable
 private fun SelectionBar(state: ExtractState.Browsing, onClear: () -> Unit, onExtract: () -> Unit) =
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         val hasSelection = !state.selection.isEmpty
         val hasSpace = state.selection.size.let { it == null || it <= state.usableBytes }
         val extract = @Composable { modifier: Modifier ->
-            Button(onExtract, modifier, enabled = hasSelection && hasSpace) { Text(stringResource(R.string.viewer_extract)) }
+            MainButton(stringResource(R.string.viewer_extract), onExtract, modifier, enabled = hasSelection && hasSpace)
         }
         val isNarrow = maxWidth < 480.dp
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SelectionSummary(state, hasSpace, Modifier.weight(1f))
-                TextButton(onClear, enabled = hasSelection) { Text(stringResource(R.string.viewer_clear)) }
+                PlainButton(stringResource(R.string.viewer_clear), onClear, enabled = hasSelection)
                 if (!isNarrow) extract(Modifier)
             }
             if (isNarrow) extract(Modifier.fillMaxWidth())

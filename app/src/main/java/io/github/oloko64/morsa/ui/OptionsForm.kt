@@ -1,32 +1,7 @@
 package io.github.oloko64.morsa.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.oloko64.morsa.R
 import io.github.oloko64.morsa.compress.Choices
 import io.github.oloko64.morsa.compress.level
@@ -46,57 +21,6 @@ import io.github.oloko64.morsa.engine.StreamCompression
 import io.github.oloko64.morsa.engine.TarOptions
 import io.github.oloko64.morsa.engine.ZipMethod
 import io.github.oloko64.morsa.engine.ZipOptions
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun <T> Choice(
-    label: String,
-    value: T,
-    choices: List<T>,
-    text: @Composable (T) -> String,
-    enabled: (T) -> Boolean = { true },
-    onChoose: (T) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(open, { open = it }) {
-        OutlinedTextField(
-            value = text(value),
-            onValueChange = {},
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            readOnly = true,
-            singleLine = true,
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
-        )
-        ExposedDropdownMenu(open, { open = false }) {
-            choices.forEach { choice ->
-                DropdownMenuItem(
-                    text = { Text(text(choice)) },
-                    onClick = {
-                        open = false
-                        onChoose(choice)
-                    },
-                    enabled = enabled(choice),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SwitchRow(label: String, checked: Boolean, supporting: String? = null, onChange: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp),
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Column(Modifier.weight(1f)) {
-        Text(label)
-        if (supporting != null) {
-            Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    Switch(checked, onCheckedChange = null)
-}
 
 @Composable
 internal fun LevelChoice(options: CreateOptions, onChange: (CreateOptions) -> Unit) {

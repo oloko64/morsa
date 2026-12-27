@@ -65,7 +65,7 @@
     <string name="compress_title">Novo arquivo compactado</string>
     <string name="default_archive_name">Arquivo</string>
     <string name="archive_name">Nome</string>
-    <string name="remove">Remover</string>
+    <string name="remove_source">Remover %1$s</string>
     <string name="show_all">Mostrar todos (%1$d)</string>
     <string name="add_files">Adicionar arquivos</string>
     <string name="add_folder">Adicionar pasta</string>

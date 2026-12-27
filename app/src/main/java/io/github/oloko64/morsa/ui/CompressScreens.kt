@@ -1,21 +1,20 @@
 package io.github.oloko64.morsa.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,10 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.oloko64.morsa.R
 import io.github.oloko64.morsa.compress.ArchiveFormat
@@ -65,7 +66,7 @@ internal fun CollectingScreen(state: CompressState.Collecting, onCancel: () -> U
     Title(stringResource(R.string.collecting))
     Supporting(pluralStringResource(R.plurals.file_count, state.files, state.files))
     Progress(null)
-    Actions { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } }
+    Actions { SideButton(stringResource(R.string.cancel), onCancel, Modifier.weight(1f)) }
 }
 
 @Composable
@@ -80,64 +81,66 @@ internal fun CompressScreen(draft: Draft, actions: CompressActions) = ScreenColu
 
     Title(stringResource(R.string.compress_title))
     SourceList(draft, actions)
-    OutlinedTextField(
-        value = typedName ?: name,
-        onValueChange = { text ->
-            typedName = text
-            actions.edit { it.copy(customName = text) }
-        },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.archive_name)) },
-        suffix = { Text(".${draft.format.extension}") },
-        singleLine = true,
-        isError = name.isBlank(),
-    )
-    FormatChoice(draft.format, draft::isAvailable) { format -> actions.edit { it.copy(format = format) } }
+    Group {
+        TextField(
+            value = typedName ?: name,
+            onValueChange = { text ->
+                typedName = text
+                actions.edit { it.copy(customName = text) }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.archive_name)) },
+            suffix = { Text(".${draft.format.extension}") },
+            singleLine = true,
+            isError = name.isBlank(),
+            shape = MaterialTheme.shapes.extraSmall,
+            colors = rowFieldColors(),
+        )
+        FormatChoice(draft.format, draft::isAvailable) { format -> actions.edit { it.copy(format = format) } }
+        LevelChoice(options) { changed -> actions.edit { it.withOptions(changed) } }
+    }
     if (draft.format == ArchiveFormat.TAR) Supporting(stringResource(R.string.tar_note))
-    LevelChoice(options) { changed -> actions.edit { it.withOptions(changed) } }
     PasswordFields(draft, passwordProblem, actions)
-    FolderCard(draft.folderLabel, R.string.save_to, actions.chooseFolder)
+    Group { FolderRow(draft.folderLabel, R.string.save_to, actions.chooseFolder) }
     Advanced(draft, processors, actions)
     if (draft.hasTooManyParts) Warning(stringResource(R.string.split_too_many))
     MemoryNote(draft, processors, verdict)
     Actions {
-        TextButton(actions.close) { Text(stringResource(R.string.cancel)) }
-        Button(actions.start, enabled = name.isNotBlank() && passwordProblem == null && !draft.hasTooManyParts && verdict != MemoryVerdict.TOO_MUCH) {
-            Text(stringResource(R.string.compress))
-        }
+        SideButton(stringResource(R.string.cancel), actions.close, Modifier.weight(1f))
+        MainButton(
+            stringResource(R.string.compress),
+            actions.start,
+            Modifier.weight(2f),
+            enabled = name.isNotBlank() && passwordProblem == null && !draft.hasTooManyParts && verdict != MemoryVerdict.TOO_MUCH,
+        )
     }
 }
 
 private fun Draft.withOptions(options: CreateOptions) = copy(options = this.options + (format to options))
 
 @Composable
-private fun SourceList(draft: Draft, actions: CompressActions) = Card(Modifier.fillMaxWidth()) {
+private fun SourceList(draft: Draft, actions: CompressActions) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     var all by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
-        val files = pluralStringResource(R.plurals.file_count, draft.files, draft.files)
-        Text(
-            files + stringResource(R.string.separator) + formatSize(draft.bytes),
-            style = MaterialTheme.typography.titleSmall,
-        )
+    val files = pluralStringResource(R.plurals.file_count, draft.files, draft.files)
+    SectionTitle(files + stringResource(R.string.separator) + formatSize(draft.bytes))
+    Group {
         (if (all) draft.sources else draft.sources.take(SOURCES_SHOWN)).forEach { source ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (source.isFolder) "${source.name}/" else source.name,
-                    Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.MiddleEllipsis,
-                )
-                TextButton({ actions.remove(source) }) { Text(stringResource(R.string.remove)) }
-            }
-        }
-        FlowRow {
-            if (!all && draft.sources.size > SOURCES_SHOWN) {
-                TextButton({ all = true }) { Text(stringResource(R.string.show_all, draft.sources.size)) }
-            }
-            TextButton(actions.addFiles) { Text(stringResource(R.string.add_files)) }
-            TextButton(actions.addFolder) { Text(stringResource(R.string.add_folder)) }
+            GroupRow(
+                text = if (source.isFolder) "${source.name}/" else source.name,
+                maxLines = 1,
+                leading = { Symbol(if (source.isFolder) R.drawable.ic_folder else R.drawable.ic_file) },
+                trailing = {
+                    IconButton({ actions.remove(source) }) {
+                        Symbol(R.drawable.ic_close, stringResource(R.string.remove_source, source.name))
+                    }
+                },
+            )
         }
     }
+    if (!all && draft.sources.size > SOURCES_SHOWN) {
+        PlainButton(stringResource(R.string.show_all, draft.sources.size), { all = true })
+    }
+    DividedButton(stringResource(R.string.add_files), actions.addFiles, stringResource(R.string.add_folder), actions.addFolder)
 }
 
 @Composable
@@ -149,17 +152,6 @@ internal fun FormatChoice(format: ArchiveFormat, enabled: (ArchiveFormat) -> Boo
     enabled = enabled,
     onChoose = onChoose,
 )
-
-@Composable
-internal fun FolderCard(folder: String, label: Int, onChange: () -> Unit) = Card(Modifier.fillMaxWidth()) {
-    Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
-            Text(folder)
-        }
-        TextButton(onChange) { Text(stringResource(R.string.change_folder)) }
-    }
-}
 
 /** Returns why the password cannot be used, or null when it can. An empty message means that it is still incomplete. */
 @Composable
@@ -180,32 +172,42 @@ private fun PasswordFields(draft: Draft, problem: String?, actions: CompressActi
         return
     }
     var visible by rememberSaveable { mutableStateOf(false) }
-    PasswordField(R.string.password_optional, draft.password, visible, problem != null && problem.isNotEmpty(), { visible = !visible }) { text ->
-        actions.edit { it.copy(password = text) }
+    val isWrong = !problem.isNullOrEmpty()
+    val hasPassword = draft.password.isNotEmpty() || draft.repeatedPassword.isNotEmpty()
+    Group {
+        PasswordField(R.string.password_optional, draft.password, visible, isWrong, { visible = !visible }) { text ->
+            actions.edit { it.copy(password = text) }
+        }
+        if (hasPassword) {
+            PasswordField(R.string.password_repeat, draft.repeatedPassword, visible, isWrong, null, problem) { text ->
+                actions.edit { it.copy(repeatedPassword = text) }
+            }
+        }
     }
-    if (draft.password.isEmpty() && draft.repeatedPassword.isEmpty()) return
-    PasswordField(R.string.password_repeat, draft.repeatedPassword, visible, problem != null && problem.isNotEmpty(), null, problem) { text ->
-        actions.edit { it.copy(repeatedPassword = text) }
-    }
+    if (!hasPassword) return
     when (val options = draft.currentOptions) {
-        is SevenZipOptions -> SwitchRow(
-            stringResource(R.string.encrypt_names), options.encryptHeaders, stringResource(R.string.encrypt_names_help),
-        ) { checked -> actions.edit { it.withOptions(options.copy(encryptHeaders = checked)) } }
+        is SevenZipOptions -> Group {
+            SwitchRow(
+                stringResource(R.string.encrypt_names), options.encryptHeaders, stringResource(R.string.encrypt_names_help),
+            ) { checked -> actions.edit { it.withOptions(options.copy(encryptHeaders = checked)) } }
+        }
         is ZipOptions -> {
-            Choice(
-                label = stringResource(R.string.encryption),
-                value = options.encryption,
-                choices = ZipEncryption.entries,
-                text = {
-                    when (it) {
-                        ZipEncryption.AES_256 -> "AES-256"
-                        ZipEncryption.AES_192 -> "AES-192"
-                        ZipEncryption.AES_128 -> "AES-128"
-                        ZipEncryption.ZIP_CRYPTO -> stringResource(R.string.encryption_zipcrypto)
-                    }
-                },
-                onChoose = { chosen -> actions.edit { it.withOptions(options.copy(encryption = chosen)) } },
-            )
+            Group {
+                Choice(
+                    label = stringResource(R.string.encryption),
+                    value = options.encryption,
+                    choices = ZipEncryption.entries,
+                    text = {
+                        when (it) {
+                            ZipEncryption.AES_256 -> "AES-256"
+                            ZipEncryption.AES_192 -> "AES-192"
+                            ZipEncryption.AES_128 -> "AES-128"
+                            ZipEncryption.ZIP_CRYPTO -> stringResource(R.string.encryption_zipcrypto)
+                        }
+                    },
+                    onChoose = { chosen -> actions.edit { it.withOptions(options.copy(encryption = chosen)) } },
+                )
+            }
             if (options.encryption == ZipEncryption.ZIP_CRYPTO) Warning(stringResource(R.string.zipcrypto_warning))
             Supporting(stringResource(R.string.zip_names_visible))
         }
@@ -226,7 +228,7 @@ private fun PasswordField(
 ) {
     val state = remember { TextFieldState(value) }
     LaunchedEffect(state) { snapshotFlow { state.text.toString() }.collect(onChange) }
-    OutlinedSecureTextField(
+    SecureTextField(
         state = state,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(label)) },
@@ -235,26 +237,32 @@ private fun PasswordField(
         textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = if (onToggle == null) null else ({
-            TextButton(onToggle) { Text(stringResource(if (visible) R.string.password_hide else R.string.password_show)) }
+            PlainButton(stringResource(if (visible) R.string.password_hide else R.string.password_show), onToggle)
         }),
+        shape = MaterialTheme.shapes.extraSmall,
+        colors = rowFieldColors(),
     )
 }
 
 @Composable
 private fun Advanced(draft: Draft, processors: Int, actions: CompressActions) {
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton({ open = !open }) {
-        Text(stringResource(if (open) R.string.advanced_hide else R.string.advanced_show))
-    }
+    WideButton(
+        stringResource(if (open) R.string.advanced_hide else R.string.advanced_show),
+        { open = !open },
+        if (open) R.drawable.ic_expand_less else R.drawable.ic_expand_more,
+    )
     if (!open) return
-    if (hasAdvancedOptions(draft.currentOptions)) {
-        AdvancedOptions(draft.currentOptions, processors) { changed -> actions.edit { it.withOptions(changed) } }
+    Group {
+        if (hasAdvancedOptions(draft.currentOptions)) {
+            AdvancedOptions(draft.currentOptions, processors) { changed -> actions.edit { it.withOptions(changed) } }
+        }
+        SplitChoice(draft.splitBytes) { bytes -> actions.edit { it.copy(splitBytes = bytes) } }
+        SwitchRow(stringResource(R.string.verify), draft.verify, stringResource(R.string.verify_help)) { checked ->
+            actions.edit { it.copy(verify = checked) }
+        }
     }
-    SplitChoice(draft.splitBytes) { bytes -> actions.edit { it.copy(splitBytes = bytes) } }
-    SwitchRow(stringResource(R.string.verify), draft.verify, stringResource(R.string.verify_help)) { checked ->
-        actions.edit { it.copy(verify = checked) }
-    }
-    TextButton(actions.resetOptions) { Text(stringResource(R.string.reset)) }
+    PlainButton(stringResource(R.string.reset), actions.resetOptions)
 }
 
 /** The largest size fits on memory cards and drives with the FAT32 file system. */
@@ -284,7 +292,7 @@ private fun SplitChoice(bytes: Long?, onChange: (Long?) -> Unit) {
     if (!isOther) return
     var typed by rememberSaveable { mutableStateOf(((bytes ?: (100 * MIB)) / MIB).toString()) }
     val size = typed.toLongOrNull()?.takeIf { it in 1..MAX_SPLIT_MIB }
-    OutlinedTextField(
+    TextField(
         value = typed,
         onValueChange = { text ->
             typed = text.filter(Char::isDigit)
@@ -296,6 +304,8 @@ private fun SplitChoice(bytes: Long?, onChange: (Long?) -> Unit) {
         isError = size == null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = MaterialTheme.shapes.extraSmall,
+        colors = rowFieldColors(),
     )
 }
 
@@ -316,24 +326,34 @@ internal fun CompressRunningScreen(state: CompressState.Running, onCancel: () ->
     Supporting(state.name)
     Progress(state.fraction)
     Actions {
-        TextButton(onCancel, enabled = !state.isCancelling) {
-            Text(stringResource(if (state.isCancelling) R.string.cancelling else R.string.cancel))
-        }
+        SideButton(
+            stringResource(if (state.isCancelling) R.string.cancelling else R.string.cancel),
+            onCancel,
+            Modifier.weight(1f),
+            enabled = !state.isCancelling,
+        )
     }
 }
 
 @Composable
 internal fun CompressFinishedScreen(state: CompressState.Finished, onOpenFolder: () -> Unit, onClose: () -> Unit) = ScreenColumn {
-    Title(stringResource(R.string.compressed_title))
-    Text(state.location)
+    Box(
+        Modifier.align(Alignment.CenterHorizontally).size(128.dp).clip(scalloped).background(MaterialTheme.colorScheme.primary),
+        Alignment.Center,
+    ) { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(64.dp), MaterialTheme.colorScheme.onPrimary) }
+    Title(stringResource(R.string.compressed_title), TextAlign.Center)
     val files = pluralStringResource(R.plurals.file_count, state.files, state.files)
-    val separator = stringResource(R.string.separator)
-    if (state.parts > 1) Text(pluralStringResource(R.plurals.split_result, state.parts, state.parts))
-    Supporting(files + separator + stringResource(R.string.compressed_size, formatSize(state.originalBytes), formatSize(state.archiveBytes)))
-    Supporting(stringResource(if (state.isVerified) R.string.verified else R.string.not_verified))
+    Group {
+        GroupRow(
+            state.location,
+            below = if (state.parts > 1) pluralStringResource(R.plurals.split_result, state.parts, state.parts) else null,
+        )
+        GroupRow(stringResource(R.string.compressed_size, formatSize(state.originalBytes), formatSize(state.archiveBytes)), below = files)
+        GroupRow(stringResource(if (state.isVerified) R.string.verified else R.string.not_verified))
+    }
     Actions {
-        TextButton(onClose) { Text(stringResource(R.string.done)) }
-        Button(onOpenFolder) { Text(stringResource(R.string.open_folder)) }
+        SideButton(stringResource(R.string.done), onClose, Modifier.weight(1f))
+        MainButton(stringResource(R.string.open_folder), onOpenFolder, Modifier.weight(2f))
     }
 }
 
@@ -355,7 +375,7 @@ internal fun CompressFailedScreen(state: CompressState.Failed, onBack: () -> Uni
         ),
     )
     Actions {
-        TextButton(onClose) { Text(stringResource(R.string.close)) }
-        if (state.draft != null) Button(onBack) { Text(stringResource(R.string.back_to_options)) }
+        SideButton(stringResource(R.string.close), onClose, Modifier.weight(1f))
+        if (state.draft != null) MainButton(stringResource(R.string.back_to_options), onBack, Modifier.weight(2f))
     }
 }

@@ -3,36 +3,19 @@ package io.github.oloko64.morsa.ui
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -54,53 +37,13 @@ private const val SKIPPED_SHOWN = 20
 private const val MISSING_SHOWN = 10
 
 @Composable
-internal fun ScreenColumn(centered: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (centered) Arrangement.Center else Arrangement.Top,
-        ) {
-            Column(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = content,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineSmall)
-
-@Composable
-internal fun Supporting(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-internal fun Actions(content: @Composable () -> Unit) = Row(
-    Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-    verticalAlignment = Alignment.CenterVertically,
-) { content() }
-
-@Composable
-internal fun Progress(fraction: Float?) {
-    if (fraction == null) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-    } else {
-        LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
 internal fun formatSize(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
 
 @Composable
 internal fun OpeningScreen(state: ExtractState.Opening, onCancel: () -> Unit) = ScreenColumn {
     Title(stringResource(R.string.opening))
     Progress(state.fraction)
-    Actions { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } }
+    Actions { SideButton(stringResource(R.string.cancel), onCancel, Modifier.weight(1f)) }
 }
 
 @Composable
@@ -114,24 +57,26 @@ internal fun PasswordScreen(state: ExtractState.PasswordNeeded, onSubmit: (Strin
 
         Title(stringResource(R.string.password_title))
         Supporting(stringResource(R.string.password_message, state.name))
-        OutlinedSecureTextField(
-            state = password,
-            modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            label = { Text(stringResource(R.string.password_label)) },
-            isError = state.wasWrong,
-            supportingText = if (state.wasWrong) ({ Text(stringResource(R.string.password_wrong)) }) else null,
-            textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
-            onKeyboardAction = { submit() },
-            trailingIcon = {
-                TextButton({ visible = !visible }) {
-                    Text(stringResource(if (visible) R.string.password_hide else R.string.password_show))
-                }
-            },
-        )
+        Group {
+            SecureTextField(
+                state = password,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                label = { Text(stringResource(R.string.password_label)) },
+                isError = state.wasWrong,
+                supportingText = if (state.wasWrong) ({ Text(stringResource(R.string.password_wrong)) }) else null,
+                textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+                onKeyboardAction = { submit() },
+                trailingIcon = {
+                    PlainButton(stringResource(if (visible) R.string.password_hide else R.string.password_show), { visible = !visible })
+                },
+                shape = MaterialTheme.shapes.extraSmall,
+                colors = rowFieldColors(),
+            )
+        }
         Actions {
-            TextButton(onClose) { Text(stringResource(R.string.cancel)) }
-            Button(submit, enabled = password.text.isNotEmpty()) { Text(stringResource(R.string.password_continue)) }
+            SideButton(stringResource(R.string.cancel), onClose, Modifier.weight(1f))
+            MainButton(stringResource(R.string.password_continue), submit, Modifier.weight(2f), enabled = password.text.isNotEmpty())
         }
     }
 
@@ -147,8 +92,8 @@ internal fun PartsScreen(state: ExtractState.PartsNeeded, onChoose: () -> Unit, 
         if (more > 0) Supporting(stringResource(R.string.skipped_more, more))
     }
     Actions {
-        TextButton(onClose) { Text(stringResource(R.string.cancel)) }
-        Button(onChoose) { Text(stringResource(R.string.parts_choose)) }
+        SideButton(stringResource(R.string.cancel), onClose, Modifier.weight(1f))
+        MainButton(stringResource(R.string.parts_choose), onChoose, Modifier.weight(2f))
     }
 }
 
@@ -169,34 +114,23 @@ internal fun ReadyScreen(
     )
     Title(state.name)
     Supporting(details.joinToString(stringResource(R.string.separator)))
-    Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.extract_to), style = MaterialTheme.typography.labelMedium)
-                Text(state.destination)
-            }
-            TextButton(onChangeFolder) { Text(stringResource(R.string.change_folder)) }
-        }
-    }
-    OutlinedButton(onView, Modifier.fillMaxWidth()) { Text(stringResource(R.string.viewer_open)) }
+    Group { FolderRow(state.destination, R.string.extract_to, onChangeFolder) }
+    WideButton(stringResource(R.string.viewer_open), onView)
     if (!state.hasSpace) {
         Warning(stringResource(R.string.warning_space, size.orEmpty()))
     } else if (state.isSuspicious) {
         Warning(stringResource(R.string.warning_large, size.orEmpty()))
     }
     Actions {
-        TextButton(onClose) { Text(stringResource(R.string.close)) }
-        Button(onExtract, enabled = state.hasSpace) {
-            Text(stringResource(if (state.hasSelection) R.string.viewer_extract_all else R.string.extract))
-        }
+        SideButton(stringResource(R.string.close), onClose, Modifier.weight(1f))
+        MainButton(
+            stringResource(if (state.hasSelection) R.string.viewer_extract_all else R.string.extract),
+            onExtract,
+            Modifier.weight(2f),
+            enabled = state.hasSpace,
+        )
     }
 }
-
-@Composable
-internal fun Warning(text: String) = Card(
-    Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer),
-) { Text(text, Modifier.padding(16.dp)) }
 
 @Composable
 internal fun RunningScreen(state: ExtractState.Running, onCancel: () -> Unit) = ScreenColumn {
@@ -210,9 +144,12 @@ internal fun RunningScreen(state: ExtractState.Running, onCancel: () -> Unit) = 
         overflow = TextOverflow.StartEllipsis,
     )
     Actions {
-        TextButton(onCancel, enabled = !state.isCancelling) {
-            Text(stringResource(if (state.isCancelling) R.string.cancelling else R.string.cancel))
-        }
+        SideButton(
+            stringResource(if (state.isCancelling) R.string.cancelling else R.string.cancel),
+            onCancel,
+            Modifier.weight(1f),
+            enabled = !state.isCancelling,
+        )
     }
 }
 
@@ -230,18 +167,15 @@ internal fun FinishedScreen(state: ExtractState.Finished, onOpenFolder: () -> Un
     if (state.isDamaged) Warning(stringResource(R.string.warning_damaged))
     if (state.skipped.isNotEmpty()) SkippedList(state.skipped)
     Actions {
-        TextButton(onClose) { Text(stringResource(R.string.done)) }
-        if (state.viewIntent != null) Button(onOpenFolder) { Text(stringResource(R.string.open_folder)) }
+        SideButton(stringResource(R.string.done), onClose, Modifier.weight(1f))
+        if (state.viewIntent != null) MainButton(stringResource(R.string.open_folder), onOpenFolder, Modifier.weight(2f))
     }
 }
 
 @Composable
-private fun SkippedList(skipped: List<Skipped>) = Card(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            pluralStringResource(R.plurals.skipped_count, skipped.size, skipped.size),
-            style = MaterialTheme.typography.titleSmall,
-        )
+private fun SkippedList(skipped: List<Skipped>) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    SectionTitle(pluralStringResource(R.plurals.skipped_count, skipped.size, skipped.size))
+    Group {
         skipped.take(SKIPPED_SHOWN).forEach {
             val reason = when (it.reason) {
                 FailureReason.UNSAFE_PATH -> R.string.skipped_unsafe
@@ -250,17 +184,10 @@ private fun SkippedList(skipped: List<Skipped>) = Card(Modifier.fillMaxWidth()) 
                 FailureReason.CORRUPT -> R.string.skipped_corrupt
                 FailureReason.WRONG_PASSWORD -> R.string.skipped_password
             }
-            Column {
-                Text(it.path, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    stringResource(reason),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            GroupRow(it.path, below = stringResource(reason))
         }
-        if (skipped.size > SKIPPED_SHOWN) Text(stringResource(R.string.skipped_more, skipped.size - SKIPPED_SHOWN))
     }
+    if (skipped.size > SKIPPED_SHOWN) Supporting(stringResource(R.string.skipped_more, skipped.size - SKIPPED_SHOWN))
 }
 
 @Composable
@@ -281,8 +208,8 @@ internal fun FailedScreen(state: ExtractState.Failed, onExtractAnyway: () -> Uni
     Text(stringResource(message))
     Actions {
         if (state.problem == Problem.TOO_LARGE) {
-            TextButton(onExtractAnyway) { Text(stringResource(R.string.extract_anyway)) }
+            SideButton(stringResource(R.string.extract_anyway), onExtractAnyway, Modifier.weight(1f))
         }
-        Button(onClose) { Text(stringResource(R.string.close)) }
+        MainButton(stringResource(R.string.close), onClose, Modifier.weight(1f))
     }
 }

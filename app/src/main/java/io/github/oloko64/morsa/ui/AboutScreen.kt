@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -16,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -71,29 +69,20 @@ private fun ComponentList(version: String, list: LazyListState, onOpen: (Compone
                 Source(MORSA_SOURCE)
             }
         }
-        item { ComponentRow(morsaLicense, onOpen) }
+        item { Group { ComponentRow(morsaLicense, onOpen) } }
         item {
             Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.about_third_party), style = MaterialTheme.typography.titleMedium)
+                SectionTitle(stringResource(R.string.about_third_party))
                 Supporting(stringResource(R.string.about_third_party_help))
             }
         }
-        items(thirdParty, key = { it.name }) { ComponentRow(it, onOpen) }
-        item { Actions { Button(onClose) { Text(stringResource(R.string.done)) } } }
+        item { Group { thirdParty.forEach { ComponentRow(it, onOpen) } } }
+        item { Actions { MainButton(stringResource(R.string.done), onClose, Modifier.weight(1f)) } }
     }
 
 @Composable
-private fun ComponentRow(component: Component, onOpen: (Component) -> Unit) = Column {
-    Column(Modifier.fillMaxWidth().clickable { onOpen(component) }.padding(vertical = 12.dp)) {
-        Text(component.name)
-        Text(
-            component.license,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    HorizontalDivider()
-}
+private fun ComponentRow(component: Component, onOpen: (Component) -> Unit) =
+    GroupRow(component.name, Modifier.clickable { onOpen(component) }, below = component.license)
 
 @Composable
 private fun LicenseScreen(component: Component, onClose: () -> Unit) {
@@ -116,7 +105,7 @@ private fun LicenseScreen(component: Component, onClose: () -> Unit) {
                 item { HorizontalDivider() }
                 items(paragraphs) { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
-            item { Actions { Button(onClose) { Text(stringResource(R.string.done)) } } }
+            item { Actions { MainButton(stringResource(R.string.done), onClose, Modifier.weight(1f)) } }
         }
     }
 }
@@ -134,12 +123,15 @@ private fun Source(url: String) {
 }
 
 @Composable
-private fun ScreenList(state: LazyListState, content: LazyListScope.() -> Unit) = Surface(Modifier.fillMaxSize()) {
+private fun ScreenList(state: LazyListState, content: LazyListScope.() -> Unit) = Surface(
+    Modifier.fillMaxSize(),
+    color = MaterialTheme.colorScheme.surfaceContainer,
+) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         LazyColumn(
-            Modifier.widthIn(max = 608.dp).fillMaxSize(),
+            Modifier.widthIn(max = 592.dp).fillMaxSize(),
             state,
-            contentPadding = PaddingValues(24.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )

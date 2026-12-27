@@ -83,7 +83,7 @@
     <string name="compress_title">New archive</string>
     <string name="default_archive_name">Archive</string>
     <string name="archive_name">Name</string>
-    <string name="remove">Remove</string>
+    <string name="remove_source">Remove %1$s</string>
     <string name="show_all">Show all %1$d</string>
     <string name="add_files">Add files</string>
     <string name="add_folder">Add folder</string>
