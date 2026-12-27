@@ -63,4 +63,5 @@ These are in [`app/src/androidTest`](../app/src/androidTest/java/io/github/oloko
 
 - Skipped tests do not fail a run. Check the number of skipped tests before you trust a result.
 - On a computer with little memory, do not run an emulator and a Gradle build at the same time.
+- The emulators in CI have a small screen of 320×640 dp. To test with the same size, run `adb shell wm size 320x640` and `adb shell wm density 160`.
 - When an app is already installed with another signing key, uninstall it first. This also deletes its settings.

@@ -27,12 +27,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import io.github.oloko64.morsa.compress.PieceMap
 import kotlin.math.sqrt
 
 private const val COLUMNS = 14
 private const val COLUMNS_IN_LOW_WINDOW = 26
+private val MAX_WIDTH = 560.dp
+
+/** The rest of the screen down to the Cancel button, which must be visible without scrolling. */
+private val SPACE_AROUND = 460.dp
 private const val FILL = 0.86f
 private const val CORNER = 0.28f
 private const val SMALLEST = 0.22f
@@ -47,8 +52,10 @@ private const val SHRINKING = 3f
  */
 @Composable
 internal fun PieceMapView(pieces: PieceMap, checked: Float?) {
-    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val columns = if (height < 480.dp) COLUMNS_IN_LOW_WINDOW else COLUMNS
+    val density = LocalDensity.current
+    val window = with(density) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+    val tallest = minOf(window.width, MAX_WIDTH) * (PieceMap.COUNT / COLUMNS) / COLUMNS
+    val columns = if (window.height < tallest + SPACE_AROUND * density.fontScale) COLUMNS_IN_LOW_WINDOW else COLUMNS
     val rows = PieceMap.COUNT / columns
     val waiting = MaterialTheme.colorScheme.secondaryContainer
     val finished = MaterialTheme.colorScheme.primary

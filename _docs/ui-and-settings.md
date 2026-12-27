@@ -29,7 +29,7 @@ Use these from `Controls.kt` instead of the Material components, so that all scr
 | `DividedButton` | One button divided in the middle, for two ways to do the same thing |
 | `WideButton`, `PlainButton` | Less important actions |
 
-`PieceMapView` draws the squares that are changing apart from the others. Drawing all of them for each frame would take time away from the compression.
+`PieceMapView` draws the squares that are changing apart from the others. Drawing all of them for each frame would take time away from the compression. On a low screen or with large text, the map has 26 columns instead of 14, so that **Cancel** stays visible without scrolling.
 
 The viewer draws its own rows, because its list can be too long for a `Group`.
 
