@@ -4,6 +4,7 @@ import android.app.LocaleManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
+import io.github.oloko64.morsa.about.PRIVACY_POLICY
 import io.github.oloko64.morsa.about.morsaLicense
 import io.github.oloko64.morsa.about.paragraphs
 import io.github.oloko64.morsa.about.sevenZip
@@ -22,6 +23,7 @@ class AboutFlowTest : FlowTest() {
         find(R.string.settings).click()
         scrollTo(R.string.about).click()
         find(context.getString(R.string.about_version, version))
+        findContaining(PRIVACY_POLICY)
         find(morsaLicense.name)
         find(morsaLicense.license)
         thirdParty.forEach { scrollTo(it.name) }

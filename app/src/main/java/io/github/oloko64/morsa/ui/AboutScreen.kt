@@ -1,6 +1,7 @@
 package io.github.oloko64.morsa.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import io.github.oloko64.morsa.R
 import io.github.oloko64.morsa.about.Component
 import io.github.oloko64.morsa.about.MORSA_SOURCE
+import io.github.oloko64.morsa.about.PRIVACY_POLICY
 import io.github.oloko64.morsa.about.morsaLicense
 import io.github.oloko64.morsa.about.paragraphs
 import io.github.oloko64.morsa.about.sevenZip
@@ -66,7 +68,8 @@ private fun ComponentList(version: String, list: LazyListState, onOpen: (Compone
                 Title(stringResource(R.string.app_name))
                 Supporting(stringResource(R.string.about_version, version))
                 Text(stringResource(R.string.about_description))
-                Source(MORSA_SOURCE)
+                Link(R.string.about_source, MORSA_SOURCE)
+                Link(R.string.about_privacy, PRIVACY_POLICY)
             }
         }
         item { Group { ComponentRow(morsaLicense, onOpen) } }
@@ -97,7 +100,7 @@ private fun LicenseScreen(component: Component, onClose: () -> Unit) {
                     Title(component.name)
                     Supporting(component.license)
                     if (component === sevenZip) Text(stringResource(R.string.about_seven_zip))
-                    Source(component.source)
+                    Link(R.string.about_source, component.source)
                     component.copyright?.let { Text(it) }
                 }
             }
@@ -111,12 +114,12 @@ private fun LicenseScreen(component: Component, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Source(url: String) {
-    val label = stringResource(R.string.about_source)
+private fun Link(@StringRes label: Int, url: String) {
+    val text = stringResource(label)
     val style = SpanStyle(MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
     Text(
         buildAnnotatedString {
-            append("$label ")
+            append("$text ")
             withLink(LinkAnnotation.Url(url, TextLinkStyles(style))) { append(url) }
         },
     )

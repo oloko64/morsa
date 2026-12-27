@@ -222,6 +222,7 @@
     <string name="about_version">Versão %1$s</string>
     <string name="about_description">Compacta e extrai arquivos, com controle total sobre formatos, métodos e criptografia.</string>
     <string name="about_source">Código-fonte:</string>
+    <string name="about_privacy">Política de privacidade:</string>
     <string name="about_third_party">Software de terceiros</string>
     <string name="about_third_party_help">O Morsa inclui o software abaixo. Toque em um nome para ler a licença. As licenças estão em inglês.</string>
     <string name="about_seven_zip">O Morsa usa a biblioteca 7-Zip, sem alterações. O 7-Zip e seu uso são cobertos pela GNU Lesser General Public License, e seu código RAR também pela restrição do unRAR: ele não pode ser usado para desenvolver um compactador compatível com RAR (WinRAR). O link abaixo leva ao código-fonte exato desta versão. O código-fonte do Morsa também é público, então você pode alterar o 7-Zip e gerar o aplicativo com ele.</string>

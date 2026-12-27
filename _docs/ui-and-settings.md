@@ -75,4 +75,6 @@ English texts are in `res/values`, and Portuguese texts in `res/values-pt`. Each
 
 ## About screen
 
+The screen links to the source code and to the [privacy policy](../PRIVACY.md) on GitHub. Morsa has no internet permission, so the browser opens them.
+
 [`about/Component.kt`](../app/src/main/java/io/github/oloko64/morsa/about/Component.kt) lists the third-party components. The license texts are in [`assets/licenses`](../app/src/main/assets/licenses) and stay in English. `ComponentTest` fails when the 7-Zip or libarchive-android version, or a copied license, does not match the source.

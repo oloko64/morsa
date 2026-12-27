@@ -227,6 +227,7 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_description">Compresses and extracts archives, with full control over formats, methods and encryption.</string>
     <string name="about_source">Source code:</string>
+    <string name="about_privacy">Privacy policy:</string>
     <string name="about_third_party">Third-party software</string>
     <string name="about_third_party_help">Morsa includes the software below. Tap a name to read its license. The licenses are in English.</string>
     <string name="about_seven_zip">Morsa uses the 7-Zip library, without changes. 7-Zip and its use are covered by the GNU Lesser General Public License, and its RAR code also by the unRAR restriction: it may not be used to develop a RAR (WinRAR) compatible archiver. The link below leads to the exact source code of this version. Morsa’s own source code is public too, so you can change 7-Zip and build the app with it.</string>

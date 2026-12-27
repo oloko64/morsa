@@ -51,6 +51,13 @@ android {
         getByName("androidTest").assets.directories.add("../engine/src/androidTest/assets")
     }
 
+    bundle {
+        language {
+            // The app language can differ from the languages of the phone, which decide what Play installs.
+            enableSplit = false
+        }
+    }
+
     androidResources {
         generateLocaleConfig = true
     }

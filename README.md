@@ -5,7 +5,7 @@
 </div>
 
 > [!NOTE]
-> Morsa is in early development, and no version has been released yet. See the [implementation plan](PLAN.md) for details.
+> Morsa is in early development. The latest version is on the [releases page](https://github.com/oloko64/morsa/releases), and the product decisions are in the [implementation plan](PLAN.md).
 
 *Morsa* is Portuguese for both "walrus" and "vise", the tool that squeezes things.
 
@@ -27,6 +27,7 @@
 - **Checked results:** each new archive is compared with the original files before it is shown as complete.
 - **Works with your file app:** pick files with the Android picker or another installed file app, or share them to Morsa.
 - **English and Portuguese.**
+- **Private:** no internet permission, no ads and no data collection. See the [privacy policy](PRIVACY.md).
 - **Minimal permissions:** no "All files access" permission.
 
 ## Formats
@@ -78,6 +79,8 @@ scripts/verify-interop.sh "$(dirname "$(find engine/build/outputs/connected_andr
 ### Releases
 
 GitHub Actions runs all of these checks on every branch. Every merge to `main` that passes them publishes a new version with a signed APK on the [releases page](https://github.com/oloko64/morsa/releases). The signing key is created once with `scripts/setup-signing.sh`.
+
+The same run builds the app bundle for Google Play. See [Google Play](_docs/build-and-release.md#google-play).
 
 ## License
 

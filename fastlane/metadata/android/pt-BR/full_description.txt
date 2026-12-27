@@ -1,0 +1,35 @@
+O Morsa compacta e extrai arquivos, com controle total sobre formatos, métodos e criptografia. Ele funciona inteiramente no seu celular: não tem anúncios, não tem conta e não tem permissão para usar a internet.
+
+CRIE ARQUIVOS COMPACTADOS
+• 7z, zip, tar, tar.gz, tar.xz, tar.zst, tar.bz2 e tar.lz4
+• gz, xz e zst para um único arquivo
+• Escolha o método, o nível, o tamanho do dicionário, os blocos sólidos e as threads, conforme o formato
+• Divida o arquivo em partes de qualquer tamanho
+• Acompanhe o progresso em um mapa de quadrados, com o tempo restante
+
+EXTRAIA ARQUIVOS
+• Todos os formatos acima, além de RAR, ISO, CAB, LHA, CPIO, XAR, DEB e RPM
+• Veja o conteúdo e extraia só o que você precisa
+• Abra partes numeradas, volumes RAR e conjuntos zip .z01
+
+PROTEJA SEUS ARQUIVOS
+• Criptografia AES-256 para 7z e zip
+• Oculte também os nomes dos arquivos, em 7z
+• Gere uma senha forte com um toque
+• As senhas nunca são salvas
+
+RESULTADOS CONFIÁVEIS
+• Cada arquivo novo é comparado com os originais antes de aparecer como concluído. Você pode desativar isso
+• Seus arquivos originais nunca são alterados nem apagados
+• Arquivos existentes nunca são substituídos
+
+FEITO PARA ANDROID
+• Escolha arquivos com o Android ou com outro aplicativo de arquivos, ou compartilhe-os com o Morsa
+• Temas claro e escuro, com as cores do seu papel de parede ou uma de sete paletas
+• Lembra o último formato e as últimas opções que você usou
+• Sem a permissão "Acesso a todos os arquivos"
+• Português e inglês
+
+O Morsa não cria arquivos RAR, porque o formato é proprietário.
+
+O Morsa tem código aberto: https://github.com/oloko64/morsa

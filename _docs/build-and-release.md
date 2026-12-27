@@ -12,6 +12,7 @@ Library versions are in [`gradle/libs.versions.toml`](../gradle/libs.versions.to
 |---|---|
 | `./gradlew assembleDebug` | Debug APK in `app/build/outputs/apk/debug` |
 | `./gradlew assembleRelease` | Optimized APK, unsigned unless the signing variables are set |
+| `./gradlew bundleRelease` | App bundle for Google Play in `app/build/outputs/bundle/release`, with the same signing rule |
 
 The app only includes `arm64-v8a` and `x86_64`.
 
@@ -21,7 +22,7 @@ The app only includes `arm64-v8a` and `x86_64`.
 
 | Job | Work |
 |---|---|
-| `build` | Unit tests, lint, debug and release builds, and the 16 KB alignment check |
+| `build` | Unit tests, lint, debug and release builds, the app bundle, and the 16 KB alignment check |
 | `device-tests` | All device tests on Android 10, Android 16, and Android 16 with 16 KB pages, then the desktop check |
 | `release` | Only on `main`, after the other jobs pass |
 
@@ -37,6 +38,23 @@ A run takes about 20 minutes, including the release. Failed jobs upload their re
 - Android compares the `versionCode`, not this version. It is the number of the CI run, so it always increases.
 - The job creates the tag `v0.2.N` and a GitHub release with the signed APK and its SHA-256 checksum.
 - Local builds have the version `dev`.
+
+## Google Play
+
+Google Play takes an app bundle (`.aab`) instead of an APK. The release job builds and signs it with the same version as the APK. It is not part of the public release. Download it from the page of the CI run, as the artifact `play-store-bundle`, or with:
+
+```bash
+gh run download <run id> --name play-store-bundle
+```
+
+GitHub deletes the artifact after 90 days. The upload to Play Console is done by hand.
+
+- Give Google the existing signing key when you create the app in Play Console. With a key made by Google, the copies from GitHub and from Google Play could not update each other.
+- Google Play only accepts a `versionCode` that it has not seen before. Every CI run has a new one, but a repeated run keeps its number.
+- The bundle always contains both languages, because the language of the app can differ from the languages of the phone.
+- The store texts and images are in [`fastlane/metadata/android`](../fastlane/metadata/android), one folder for each language. They are copied to Play Console by hand. The limits are 30 characters for the title, 80 for the short description and 4,000 for the full description.
+- The icon comes from `design/icon.svg`, and the feature graphic from `design/feature-graphic.svg`.
+- The [privacy policy](../PRIVACY.md) must stay at the same address, because the app and Google Play link to it. Update it when the app stores something new or gets another permission.
 
 ## Signing
 

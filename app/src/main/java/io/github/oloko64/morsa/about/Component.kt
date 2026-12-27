@@ -13,6 +13,7 @@ private const val APACHE = "Apache License 2.0"
 private const val APACHE_TEXT = "apache-2.0.txt"
 
 internal const val MORSA_SOURCE = "https://github.com/oloko64/morsa"
+internal const val PRIVACY_POLICY = "$MORSA_SOURCE/blob/main/PRIVACY.md"
 
 internal val morsaLicense = Component("Morsa", "MIT License", MORSA_SOURCE, "morsa.txt")
 

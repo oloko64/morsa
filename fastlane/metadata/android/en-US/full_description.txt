@@ -1,0 +1,37 @@
+Morsa compresses and extracts archives, with full control over formats, methods and encryption. It works entirely on your phone: it has no ads, no account and no permission to use the internet.
+
+CREATE ARCHIVES
+• 7z, zip, tar, tar.gz, tar.xz, tar.zst, tar.bz2 and tar.lz4
+• gz, xz and zst for a single file
+• Choose the method, level, dictionary size, solid blocks and threads, depending on the format
+• Split an archive into parts of any size
+• Follow the progress on a map of squares, with the time left
+
+EXTRACT ARCHIVES
+• All of the formats above, plus RAR, ISO, CAB, LHA, CPIO, XAR, DEB and RPM
+• Look inside an archive and extract only what you need
+• Open numbered parts, RAR volumes and .z01 zip sets
+
+PROTECT YOUR FILES
+• AES-256 encryption for 7z and zip
+• Hide the file names too, in 7z
+• Generate a strong password with one tap
+• Passwords are never saved
+
+RELIABLE RESULTS
+• Each new archive is compared with the original files before it is shown as complete. You can turn this off
+• Your original files are never changed or deleted
+• Existing files are never overwritten
+
+MADE FOR ANDROID
+• Pick files with Android or with another file app, or share them to Morsa
+• Light and dark themes, with the colors of your wallpaper or one of seven palettes
+• Remembers the format and options that you used last
+• No "All files access" permission
+• English and Portuguese
+
+Morsa cannot create RAR archives, because the format is proprietary.
+
+Morsa is open source: https://github.com/oloko64/morsa
+
+Morsa means both "walrus" and "vise" in Portuguese, the tool that squeezes things.
