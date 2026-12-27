@@ -230,7 +230,7 @@ Results:
 
 - Screen tests open archives as another app would, go through the real screens and check the extracted files. They cover sharing, passwords, name conflicts, working in the background, cancelling, unsafe and incomplete archives, and opening the result in the system file app.
 - On the Android 16 emulator all of them pass, including choosing an archive and a folder in the system picker. The background and cancel test needs 4 GB of free space and is skipped there. It passes in GitHub Actions on Android 10 and 16.
-- On the Galaxy S20+ (Android 13), the background and cancel test passed before the data safety work was merged. The screen tests have not been repeated there since. All 252 engine tests pass there on the merged code.
+- On the Galaxy S20+ (Android 13), all screen tests except the picker test pass, and so do all 252 engine tests. The picker test is skipped on phones, because the picker shows personal files.
 - The picker test needs Android 11 or later, so picking on Android 10 is not tested.
 
 ### 3. Compress

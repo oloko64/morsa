@@ -35,9 +35,13 @@ internal interface Output : OutputSink {
 
 private const val STORAGE_AUTHORITY = "com.android.externalstorage.documents"
 
-/** Grants no access to [documentId]: Morsa may not hold any itself, and the system file app does not need it. */
+/**
+ * Grants no access to [documentId]: Morsa may not hold any itself, and the system file app does not need it. Clearing the
+ * task makes a file app that is already open show this folder instead of the one it showed before.
+ */
 private fun folderIntent(authority: String?, documentId: String) = Intent(Intent.ACTION_VIEW)
     .setDataAndType(DocumentsContract.buildDocumentUri(authority, documentId), Document.MIME_TYPE_DIR)
+    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
 /** Apps may create files in Download through plain paths without any permission since Android 11. */
 internal class DownloadDestination : Destination {

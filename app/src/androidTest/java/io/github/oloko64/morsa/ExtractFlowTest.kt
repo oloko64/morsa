@@ -127,8 +127,6 @@ class ExtractFlowTest {
     fun opensTheFolderInTheSystemFileApp() {
         val systemApp = device.executeShellCommand("pm list packages --user ${Process.myUid() / 100_000} documentsui").lines()
             .map { it.removePrefix("package:").trim() }.first { it.endsWith(".documentsui") && ".overlay." !in it }
-        // It would otherwise show the deleted folder of an earlier run.
-        if (isEmulator) device.executeShellCommand("am force-stop $systemApp")
         view("mixed.7z")
         find("Extract").click()
         find("Open folder").click()
@@ -139,7 +137,7 @@ class ExtractFlowTest {
             device.pressBack()
             find("Open folder")
             val folder = checkNotNull((extractor.state.value as ExtractState.Finished).viewIntent)
-            context.startActivity(Intent(folder).setPackage(systemApp).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(folder).setPackage(systemApp))
         }
         val shown = device.wait(Until.hasObject(By.pkg(systemApp).text("top.txt")), TIMEOUT)
         assertTrue("Folder is not shown, ${device.currentPackageName} is in front", shown)
@@ -308,7 +306,11 @@ class ExtractFlowTest {
         device.pressHome()
         Thread.sleep(500)
         assertTrue("Stopped in the background", extractor.isBusy)
-        view("mixed.7z")
+        // Android 10 delays screens that apps open within 5 seconds of pressing Home, but not those opened by the shell.
+        device.executeShellCommand(
+            "am start --user ${Process.myUid() / 100_000} -n ${context.packageName}/.MainActivity " +
+                "-a ${Intent.ACTION_VIEW} -t application/octet-stream -d ${uri("mixed.7z")}",
+        )
         find("Cancel").click()
         find("Extract")
         find("huge.7z")
