@@ -21,8 +21,8 @@ internal val sevenZip = Component(
     "GNU LGPL 2.1 or later, unRAR restriction, BSD",
     "https://github.com/ip7z/7zip/tree/d3296e39e1f1f92c7b41c0c3848e65640428d42d",
     "7zip.txt",
-    "lgpl-2.1.txt",
     "unrar.txt",
+    "lgpl-2.1.txt",
 )
 
 internal val thirdParty = listOf(

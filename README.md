@@ -76,4 +76,8 @@ GitHub Actions runs all of these checks on every branch. Every merge to `main` t
 
 Morsa's own code is available under the [MIT License](LICENSE).
 
-The third-party engines keep their own licenses. 7-Zip is licensed mainly under the GNU LGPL, and its RAR code carries the additional unRAR license restriction. libarchive-android is licensed under Apache-2.0. Some test archives in `engine/src/androidTest/assets` come from the [libarchive](https://github.com/libarchive/libarchive) test suite, which uses the BSD license.
+The third-party software in the app keeps its own licenses. 7-Zip is licensed mainly under the GNU LGPL, and its RAR code carries the additional unRAR license restriction. libarchive-android is licensed under Apache-2.0. The app lists every component with its full license text and a link to its source code in **Settings > About**, and the texts are in [`app/src/main/assets/licenses`](app/src/main/assets/licenses).
+
+7-Zip is built without changes from the commit that the `third_party/7zip` submodule points to. To use a modified 7-Zip, change that folder and build the app as described above.
+
+Some test archives in `engine/src/androidTest/assets` come from the [libarchive](https://github.com/libarchive/libarchive) test suite, which uses the BSD license.

@@ -122,7 +122,22 @@ The source code of each candidate was checked against the required 7z options:
 
 Only the official 7-Zip source covers all of them. It has no zstd encoder, so libarchive is still needed for zstd, and it also covers lz4 and the less common formats. XAR goes to 7-Zip, because libarchive-android is built without the XML support that XAR needs.
 
-7-Zip is licensed under the LGPL, and its RAR code carries the additional unRAR restriction. The app must include the license notices and follow the LGPL terms if it is distributed.
+7-Zip is licensed under the LGPL, and its RAR code carries the additional unRAR restriction. The app must include the license notices and follow the LGPL terms if it is distributed. The About screen covers this, as described below.
+
+### About screen and licenses
+
+**Settings > About** shows the version, the source code link and every third-party component with its license. The texts are bundled, so they can be read offline, and they stay in English.
+
+| Component | Where the text comes from |
+|---|---|
+| 7-Zip | `third_party/7zip/DOC`: the license overview, the LGPL and the unRAR license |
+| libarchive-android, libarchive, bzip2, liblzma, LZ4, Zstandard, Mbed TLS | The exact commits that libarchive-android 1.1.7 is built from. For libarchive, also the notices in its source files |
+| zlib, LLVM libc++ and compiler-rt | The notices of NDK `30.0.16248370`. These libraries are linked into the native code |
+| AndroidX, Protocol Buffers, Kotlin, kotlinx, Okio, Guava, JSpecify, JetBrains annotations | The published artifacts and the source repositories |
+
+- For the LGPL, the 7-Zip page has the notice, the license text and a link to the exact source commit. Morsa's own source is public, so anyone can build the app with a modified 7-Zip.
+- Unit tests fail when the 7-Zip or libarchive-android version changes without an update of this list. Check the list by hand when another dependency is added.
+- This is not legal advice, and no lawyer has reviewed it.
 
 ## Data safety
 
