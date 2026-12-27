@@ -135,6 +135,10 @@
     <string name="compress_no_memory">O telefone não tem memória suficiente para estas opções. Reduza o nível, o dicionário ou as threads.</string>
     <string name="compress_invalid_options">Estas opções não funcionam juntas. Altere-as e tente de novo.</string>
     <string name="compress_verification_failed">O resultado não era igual aos arquivos originais e foi apagado. Seus arquivos não foram alterados. Tente de novo.</string>
+    <string name="setting_theme">Tema</string>
+    <string name="theme_system">Igual ao do sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
     <string name="setting_picker">Escolher arquivos com</string>
     <string name="setting_picker_help">Pastas sempre usam o seletor do Android.</string>
     <string name="setting_folder">Salvar novos arquivos em</string>

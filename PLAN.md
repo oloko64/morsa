@@ -101,6 +101,7 @@ The Compress screen shows the format, a level preset and the password field. An 
 - **Reset** on the Compress screen restores the initial options of the format. **Reset** in the settings clears one profile.
 - Defaults saved by hand in earlier versions are copied to both profiles once.
 - Settings are stored with Jetpack DataStore.
+- The theme follows the system. The settings can fix it to light or dark.
 
 ## Technology
 

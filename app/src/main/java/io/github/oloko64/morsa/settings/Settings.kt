@@ -21,9 +21,12 @@ import io.github.oloko64.morsa.engine.CreateOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+internal enum class Theme { SYSTEM, LIGHT, DARK }
+
 internal enum class Picker { SYSTEM, OTHER_APP, ASK }
 
 internal data class Settings(
+    val theme: Theme = Theme.SYSTEM,
     val picker: Picker = Picker.SYSTEM,
     /** Null means Download/Morsa. */
     val folder: Uri? = null,
@@ -67,6 +70,7 @@ internal class SettingsRepository(private val context: Context) {
     val settings: Flow<Settings> = context.store.data.map { read(it) }
 
     private fun read(stored: Preferences) = Settings(
+        theme = Theme.entries.find { it.name == stored[THEME] } ?: Theme.SYSTEM,
         picker = Picker.entries.find { it.name == stored[PICKER] } ?: Picker.SYSTEM,
         folder = stored[FOLDER]?.toUri()?.takeIf(::isWritable),
         verify = stored[VERIFY] ?: true,
@@ -85,6 +89,8 @@ internal class SettingsRepository(private val context: Context) {
     // Access ends when the user revokes it, deletes the folder, or restores a backup on another phone.
     private fun isWritable(folder: Uri) =
         context.contentResolver.persistedUriPermissions.any { it.uri == folder && it.isWritePermission }
+
+    suspend fun setTheme(theme: Theme) = edit { it[THEME] = theme.name }
 
     suspend fun setPicker(picker: Picker) = edit { it[PICKER] = picker.name }
 
@@ -115,6 +121,7 @@ internal class SettingsRepository(private val context: Context) {
 
     private companion object {
         const val FOLDER_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val THEME = stringPreferencesKey("theme")
         val PICKER = stringPreferencesKey("picker")
         val FOLDER = stringPreferencesKey("folder")
         val VERIFY = booleanPreferencesKey("verify")

@@ -17,8 +17,10 @@ import io.github.oloko64.morsa.compress.Profile
 import io.github.oloko64.morsa.compress.level
 import io.github.oloko64.morsa.settings.Picker
 import io.github.oloko64.morsa.settings.Settings
+import io.github.oloko64.morsa.settings.Theme
 
 internal class SettingsActions(
+    val setTheme: (Theme) -> Unit,
     val setPicker: (Picker) -> Unit,
     val setVerify: (Boolean) -> Unit,
     val chooseFolder: () -> Unit,
@@ -31,6 +33,21 @@ internal class SettingsActions(
 @Composable
 internal fun SettingsScreen(settings: Settings, folderLabel: String, actions: SettingsActions) = ScreenColumn {
     Title(stringResource(R.string.settings))
+    Choice(
+        label = stringResource(R.string.setting_theme),
+        value = settings.theme,
+        choices = Theme.entries,
+        text = {
+            stringResource(
+                when (it) {
+                    Theme.SYSTEM -> R.string.theme_system
+                    Theme.LIGHT -> R.string.theme_light
+                    Theme.DARK -> R.string.theme_dark
+                },
+            )
+        },
+        onChoose = actions.setTheme,
+    )
     Choice(
         label = stringResource(R.string.setting_picker),
         value = settings.picker,

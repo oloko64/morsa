@@ -1,20 +1,24 @@
 package io.github.oloko64.morsa
 
 import android.Manifest
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +32,7 @@ import io.github.oloko64.morsa.extract.ExtractState
 import io.github.oloko64.morsa.extract.destinationFor
 import io.github.oloko64.morsa.settings.Picker
 import io.github.oloko64.morsa.settings.Settings
+import io.github.oloko64.morsa.settings.Theme
 import io.github.oloko64.morsa.ui.AboutScreen
 import io.github.oloko64.morsa.ui.CollectingScreen
 import io.github.oloko64.morsa.ui.CompressActions
@@ -48,6 +53,7 @@ import io.github.oloko64.morsa.ui.RunningScreen
 import io.github.oloko64.morsa.ui.SettingsActions
 import io.github.oloko64.morsa.ui.SettingsScreen
 import io.github.oloko64.morsa.ui.ViewerScreen
+import io.github.oloko64.morsa.ui.isDark
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -85,7 +91,31 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent)
-        setContent { MorsaTheme { Content() } }
+        setContent {
+            val settings by app.settings.settings.collectAsState(null)
+            // Nothing is drawn until the theme is known, so the screen does not flash in the wrong one.
+            settings?.let { now ->
+                val dark = now.theme.isDark()
+                LaunchedEffect(now.theme) { applyToSystem(now.theme) }
+                LaunchedEffect(dark) {
+                    val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                    enableEdgeToEdge(bars, bars)
+                }
+                MorsaTheme(dark) { Content(now) }
+            }
+        }
+    }
+
+    /** Android remembers this and also uses it for the launch screen. */
+    private fun applyToSystem(theme: Theme) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        getSystemService(UiModeManager::class.java).setApplicationNightMode(
+            when (theme) {
+                Theme.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                Theme.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                Theme.DARK -> UiModeManager.MODE_NIGHT_YES
+            },
+        )
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -183,18 +213,17 @@ class MainActivity : ComponentActivity() {
     private enum class Target { ARCHIVE, FILES }
 
     @Composable
-    private fun Content() {
+    private fun Content(settings: Settings) {
         val extracting by extractor.state.collectAsState()
         val compressing by compressor.state.collectAsState()
-        val settings by app.settings.settings.collectAsState(null)
         var inSettings by rememberSaveable { mutableStateOf(false) }
         var asking by rememberSaveable { mutableStateOf<Target?>(null) }
 
         fun choose(target: Target) {
-            when (settings?.picker) {
+            when (settings.picker) {
                 Picker.ASK -> asking = target
                 Picker.OTHER_APP -> pick(target, otherApp = true)
-                Picker.SYSTEM, null -> pick(target, otherApp = false)
+                Picker.SYSTEM -> pick(target, otherApp = false)
             }
         }
 
@@ -203,7 +232,7 @@ class MainActivity : ComponentActivity() {
         when {
             compression != CompressState.Idle -> Compression(compression) { choose(Target.FILES) }
             extraction != ExtractState.Idle -> Extraction(extraction) { choose(Target.ARCHIVE) }
-            inSettings -> settings?.let { now -> SettingsContent(now) { inSettings = false } }
+            inSettings -> SettingsContent(settings) { inSettings = false }
             else -> HomeScreen(
                 onExtract = { choose(Target.ARCHIVE) },
                 onCompressFiles = { choose(Target.FILES) },
@@ -308,6 +337,7 @@ class MainActivity : ComponentActivity() {
             settings,
             label,
             SettingsActions(
+                setTheme = { save { repository.setTheme(it) } },
                 setPicker = { save { repository.setPicker(it) } },
                 setVerify = { save { repository.setVerify(it) } },
                 chooseFolder = { launch { pickDefaultFolder.launch(null) } },
