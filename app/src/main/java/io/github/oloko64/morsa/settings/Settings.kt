@@ -3,6 +3,7 @@ package io.github.oloko64.morsa.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.core.net.toUri
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -23,10 +24,26 @@ import kotlinx.coroutines.flow.map
 
 internal enum class Theme { SYSTEM, LIGHT, DARK }
 
+internal enum class Colors {
+    WALLPAPER, MORSA, BLUE, GREEN, TEAL, PINK, PURPLE, BLUE_YELLOW;
+
+    companion object {
+        /** Only Android 12 and later take colors from the wallpaper. */
+        fun offered(sdk: Int = Build.VERSION.SDK_INT) = if (sdk >= Build.VERSION_CODES.S) entries else entries - WALLPAPER
+
+        /** A backup can come from a phone that offers more. */
+        fun of(name: String?, sdk: Int = Build.VERSION.SDK_INT): Colors {
+            val offered = offered(sdk)
+            return offered.find { it.name == name } ?: if (WALLPAPER in offered) WALLPAPER else BLUE_YELLOW
+        }
+    }
+}
+
 internal enum class Picker { SYSTEM, OTHER_APP, ASK }
 
 internal data class Settings(
     val theme: Theme = Theme.SYSTEM,
+    val colors: Colors = Colors.of(null),
     val picker: Picker = Picker.SYSTEM,
     /** Null means Download/Morsa. */
     val folder: Uri? = null,
@@ -71,6 +88,7 @@ internal class SettingsRepository(private val context: Context) {
 
     private fun read(stored: Preferences) = Settings(
         theme = Theme.entries.find { it.name == stored[THEME] } ?: Theme.SYSTEM,
+        colors = Colors.of(stored[COLORS]),
         picker = Picker.entries.find { it.name == stored[PICKER] } ?: Picker.SYSTEM,
         folder = stored[FOLDER]?.toUri()?.takeIf(::isWritable),
         verify = stored[VERIFY] ?: true,
@@ -91,6 +109,8 @@ internal class SettingsRepository(private val context: Context) {
         context.contentResolver.persistedUriPermissions.any { it.uri == folder && it.isWritePermission }
 
     suspend fun setTheme(theme: Theme) = edit { it[THEME] = theme.name }
+
+    suspend fun setColors(colors: Colors) = edit { it[COLORS] = colors.name }
 
     suspend fun setPicker(picker: Picker) = edit { it[PICKER] = picker.name }
 
@@ -122,6 +142,7 @@ internal class SettingsRepository(private val context: Context) {
     private companion object {
         const val FOLDER_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val THEME = stringPreferencesKey("theme")
+        val COLORS = stringPreferencesKey("colors")
         val PICKER = stringPreferencesKey("picker")
         val FOLDER = stringPreferencesKey("folder")
         val VERIFY = booleanPreferencesKey("verify")

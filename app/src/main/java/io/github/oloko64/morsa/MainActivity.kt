@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                     val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                     enableEdgeToEdge(bars, bars)
                 }
-                MorsaTheme(dark) { Content(now) }
+                MorsaTheme(now.colors, dark) { Content(now) }
             }
         }
     }
@@ -192,6 +192,13 @@ class MainActivity : ComponentActivity() {
         } else {
             requestPermissions.launch(arrayOf(wanted))
         }
+    }
+
+    private fun copyPassword(password: String) {
+        copySecret(getString(R.string.password_label), password)
+        compressor.edit { if (it.password == password) it.copy(isPasswordCopied = true) else it }
+        // Later versions confirm every copy themselves.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) toast(R.string.password_on_clipboard)
     }
 
     private fun startJob() {
@@ -309,12 +316,22 @@ class MainActivity : ComponentActivity() {
                     remove = compressor::remove,
                     chooseFolder = { launch { pickCompressFolder.launch(null) } },
                     resetOptions = compressor::resetOptions,
-                    start = ::startWithPermissions,
+                    copyPassword = ::copyPassword,
+                    start = {
+                        // The screen can be a frame behind, and the archive uses the latest password.
+                        (compressor.state.value as? CompressState.Editing)?.draft?.passwordToCopy?.let(::copyPassword)
+                        startWithPermissions()
+                    },
                     close = compressor::close,
                 ),
             )
             is CompressState.Running -> CompressRunningScreen(state, compressor::cancel)
-            is CompressState.Finished -> CompressFinishedScreen(state, { openFolder(state.viewIntent) }, compressor::close)
+            is CompressState.Finished -> CompressFinishedScreen(
+                state = state,
+                onCopyPassword = ::copyPassword,
+                onOpenFolder = { openFolder(state.viewIntent) },
+                onClose = compressor::close,
+            )
             is CompressState.Failed -> CompressFailedScreen(state, compressor::backToOptions, compressor::close)
         }
     }
@@ -338,6 +355,7 @@ class MainActivity : ComponentActivity() {
             label,
             SettingsActions(
                 setTheme = { save { repository.setTheme(it) } },
+                setColors = { save { repository.setColors(it) } },
                 setPicker = { save { repository.setPicker(it) } },
                 setVerify = { save { repository.setVerify(it) } },
                 chooseFolder = { launch { pickDefaultFolder.launch(null) } },

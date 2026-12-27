@@ -1,15 +1,22 @@
 package io.github.oloko64.morsa
 
 import android.app.ActivityManager
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import android.text.format.Formatter
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import io.github.oloko64.morsa.compress.ArchiveFormat
+import io.github.oloko64.morsa.compress.Characters
 import io.github.oloko64.morsa.compress.CompressState
+import io.github.oloko64.morsa.compress.Draft
+import io.github.oloko64.morsa.compress.PasswordGenerator
 import io.github.oloko64.morsa.compress.Preset
 import io.github.oloko64.morsa.compress.Profile
 import io.github.oloko64.morsa.compress.level
@@ -18,6 +25,7 @@ import io.github.oloko64.morsa.engine.ArchiveException
 import io.github.oloko64.morsa.engine.ArchiveReader
 import io.github.oloko64.morsa.engine.Archives
 import io.github.oloko64.morsa.engine.MIB
+import io.github.oloko64.morsa.engine.SevenZipOptions
 import io.github.oloko64.morsa.engine.ZipEncryption
 import io.github.oloko64.morsa.engine.ZipOptions
 import io.github.oloko64.morsa.settings.Picker
@@ -26,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -119,9 +128,125 @@ class CompressFlowTest : FlowTest() {
         val file = File(output, created().single())
         assertThrows(ArchiveException.PasswordRequired::class.java) { read(file) { } }
         read(file, secret) { assertEquals(listOf("secret.zip"), it.entries.map { entry -> entry.path }) }
+        assertNotStored(secret)
+    }
+
+    private fun assertNotStored(secret: String) {
         val stored = File(context.dataDir.path).walk().filter { it.isFile && it.length() < 1 shl 20 }
             .filter { String(it.readBytes(), Charsets.ISO_8859_1).contains(String(secret.encodeToByteArray(), Charsets.ISO_8859_1)) }
         assertEquals(emptyList<File>(), stored.toList())
+    }
+
+    private fun clipboard(): ClipData? {
+        var clip: ClipData? = null
+        instrumentation.runOnMainSync { clip = context.getSystemService(ClipboardManager::class.java).primaryClip }
+        return clip
+    }
+
+    /** Android 13 and later cover a corner of the screen for some seconds after something was copied. */
+    private fun waitForClipboardPreview() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val preview = By.res("com.android.systemui", "clipboard_ui")
+        // It only appears a moment after the copy. Without this, the wait could end before that.
+        device.wait(Until.hasObject(preview), 3_000)
+        assertTrue(device.wait(Until.gone(preview), TIMEOUT))
+    }
+
+    private fun copied() = clipboard()?.getItemAt(0)?.text?.toString()
+
+    /** Waits for a generated password that is not [previous], and checks that the screen shows the one that is used. */
+    private fun generated(previous: String? = null): String {
+        waitUntil { draft.generatedFrom != null && draft.password != previous }
+        return draft.password.also { scrollTo(it) }
+    }
+
+    @Test
+    fun copiesAGeneratedPasswordThatOpensTheArchive() {
+        shareOne()
+        find(R.string.compress_title)
+        scrollTo(R.string.password_generate).click()
+        val first = generated()
+        assertEquals(PasswordGenerator.LENGTH, first.length)
+        assertTrue((draft.currentOptions as SevenZipOptions).encryptHeaders)
+
+        scrollTo(R.string.password_copy).click()
+        find(R.string.password_copied)
+        assertEquals(first, copied())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            assertTrue(clipboard()!!.description.extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+        }
+
+        waitForClipboardPreview()
+        scrollTo(R.string.password_new).click()
+        val second = generated(first)
+        assertEquals("Only a tap copies", first, copied())
+        scrollTo(R.string.characters_symbols).click()
+        val third = generated(second)
+        assertEquals(Characters.entries.toSet(), draft.generatedFrom)
+
+        compress()
+        find(R.string.compressed_title)
+        assertEquals(third, copied())
+        scrollTo(third)
+        scrollTo(R.string.password_copy_again)
+        val file = File(output, created().single())
+        assertThrows(ArchiveException.PasswordRequired::class.java) { read(file) { } }
+        read(file, copied()) { assertEquals(listOf("mixed.7z"), it.entries.map { entry -> entry.path }) }
+        assertNotStored(third)
+        waitForClipboardPreview()
+        scrollTo(R.string.done).click()
+        find(R.string.home_extract)
+
+        shareOne()
+        find(R.string.compress_title)
+        assertEquals("", draft.password)
+        scrollTo(R.string.password_generate).click()
+        generated()
+        assertEquals(PasswordGenerator.initial, draft.generatedFrom)
+    }
+
+    @Test
+    fun alwaysKeepsOneKindOfCharacterAndCanGoBackToTyping() {
+        shareOne()
+        find(R.string.compress_title)
+        scrollTo(R.string.password_generate).click()
+        val first = generated()
+        scrollTo(R.string.characters_letters).click()
+        val numbers = generated(first)
+        assertTrue(numbers, numbers.all(Char::isDigit))
+        scrollTo(R.string.password_weaker)
+        scrollTo(R.string.characters_numbers).click()
+        device.waitForIdle()
+        assertEquals(setOf(Characters.NUMBERS), draft.generatedFrom)
+        assertEquals(numbers, draft.password)
+
+        scrollTo(R.string.password_remove).click()
+        scrollTo(R.string.password_generate)
+        assertEquals("", draft.password)
+        password(0, "typed")
+        password(1, "typed")
+        waitUntil { draft.repeatedPassword == "typed" }
+        val before = copied()
+        compress()
+        find(R.string.compressed_title)
+        assertEquals("A typed password is not copied", before, copied())
+        assertNull((compressor.state.value as CompressState.Finished).generatedPassword)
+        read(File(output, created().single()), "typed") { assertEquals(1, it.entries.size) }
+    }
+
+    @Test
+    fun keepsAGeneratedPasswordWhenTheJobIsCancelled() {
+        share(uri("big.bin", "zeros"))
+        find(R.string.compress_title)
+        scrollTo(R.string.password_generate).click()
+        val password = generated()
+        compress()
+        find(R.string.compressing)
+        assertEquals(password, copied())
+        find(R.string.cancel).click()
+        find(R.string.compress_title)
+        assertEquals(password, generated())
+        assertTrue(draft.isPasswordCopied)
     }
 
     private val draft get() = (compressor.state.value as CompressState.Editing).draft
@@ -144,6 +269,46 @@ class CompressFlowTest : FlowTest() {
     private fun shareOne() = share(uri("mixed.7z"))
 
     private fun shareTwo() = share(uri("mixed.7z"), uri("secret.zip"))
+
+    private val running get() = compressor.state.value as? CompressState.Running
+
+    /** Cancels, because the file is 3 GiB. */
+    private fun watch(change: (Draft) -> Draft, check: (CompressState.Running) -> Unit) {
+        share(uri("big.bin", "zeros"))
+        find(R.string.compress_title)
+        compressor.edit(change)
+        compress()
+        waitUntil { running?.let { it.pieces.done > 1 } == true }
+        check(running!!)
+        scrollTo(R.string.cancel).click()
+        find(R.string.compress_title)
+        assertEquals(emptySet<String>(), created())
+        scrollTo(R.string.cancel).click()
+        find(R.string.home_extract)
+    }
+
+    @Test
+    fun showsTheSizeOfTheArchiveOnlyWhereItIsKnown() {
+        val sizeLabel = context.getString(R.string.in_the_archive)
+        val known = listOf<(Draft) -> Draft>(
+            { it.copy(format = ArchiveFormat.SEVEN_ZIP) },
+            { it.copy(format = ArchiveFormat.SEVEN_ZIP, password = "secret", repeatedPassword = "secret") },
+        )
+        for (change in known) {
+            watch(change) {
+                scrollTo(sizeLabel)
+                scrollTo(R.string.map_help)
+                assertTrue("${it.pieces.packedBytes}", it.pieces.packedBytes!! in 1..it.originalBytes / 100)
+                assertTrue("Zeros take almost no space", it.pieces.keptOf(0) < 0.01f)
+            }
+        }
+        watch({ it.copy(format = ArchiveFormat.ZST) }) {
+            scrollTo(context.getString(R.string.read_of, Formatter.formatShortFileSize(context, it.originalBytes)))
+            assertFalse(device.hasObject(By.pkg(context.packageName).text(sizeLabel)))
+            assertNull(it.pieces.packedBytes)
+            assertEquals(1f, it.pieces.keptOf(0), 0f)
+        }
+    }
 
     @Test
     fun startsWithWhatWasUsedLastForOneFileAndForSeveral() {

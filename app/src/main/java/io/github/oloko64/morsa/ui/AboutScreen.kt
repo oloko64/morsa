@@ -1,12 +1,12 @@
 package io.github.oloko64.morsa.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import io.github.oloko64.morsa.R
 import io.github.oloko64.morsa.about.Component
 import io.github.oloko64.morsa.about.MORSA_SOURCE
+import io.github.oloko64.morsa.about.PRIVACY_POLICY
 import io.github.oloko64.morsa.about.morsaLicense
 import io.github.oloko64.morsa.about.paragraphs
 import io.github.oloko64.morsa.about.sevenZip
@@ -68,32 +68,24 @@ private fun ComponentList(version: String, list: LazyListState, onOpen: (Compone
                 Title(stringResource(R.string.app_name))
                 Supporting(stringResource(R.string.about_version, version))
                 Text(stringResource(R.string.about_description))
-                Source(MORSA_SOURCE)
+                Link(R.string.about_source, MORSA_SOURCE)
+                Link(R.string.about_privacy, PRIVACY_POLICY)
             }
         }
-        item { ComponentRow(morsaLicense, onOpen) }
+        item { Group { ComponentRow(morsaLicense, onOpen) } }
         item {
             Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.about_third_party), style = MaterialTheme.typography.titleMedium)
+                SectionTitle(stringResource(R.string.about_third_party))
                 Supporting(stringResource(R.string.about_third_party_help))
             }
         }
-        items(thirdParty, key = { it.name }) { ComponentRow(it, onOpen) }
-        item { Actions { Button(onClose) { Text(stringResource(R.string.done)) } } }
+        item { Group { thirdParty.forEach { ComponentRow(it, onOpen) } } }
+        item { Actions { MainButton(stringResource(R.string.done), onClose, Modifier.weight(1f)) } }
     }
 
 @Composable
-private fun ComponentRow(component: Component, onOpen: (Component) -> Unit) = Column {
-    Column(Modifier.fillMaxWidth().clickable { onOpen(component) }.padding(vertical = 12.dp)) {
-        Text(component.name)
-        Text(
-            component.license,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    HorizontalDivider()
-}
+private fun ComponentRow(component: Component, onOpen: (Component) -> Unit) =
+    GroupRow(component.name, Modifier.clickable { onOpen(component) }, below = component.license)
 
 @Composable
 private fun LicenseScreen(component: Component, onClose: () -> Unit) {
@@ -108,7 +100,7 @@ private fun LicenseScreen(component: Component, onClose: () -> Unit) {
                     Title(component.name)
                     Supporting(component.license)
                     if (component === sevenZip) Text(stringResource(R.string.about_seven_zip))
-                    Source(component.source)
+                    Link(R.string.about_source, component.source)
                     component.copyright?.let { Text(it) }
                 }
             }
@@ -116,30 +108,33 @@ private fun LicenseScreen(component: Component, onClose: () -> Unit) {
                 item { HorizontalDivider() }
                 items(paragraphs) { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
-            item { Actions { Button(onClose) { Text(stringResource(R.string.done)) } } }
+            item { Actions { MainButton(stringResource(R.string.done), onClose, Modifier.weight(1f)) } }
         }
     }
 }
 
 @Composable
-private fun Source(url: String) {
-    val label = stringResource(R.string.about_source)
+private fun Link(@StringRes label: Int, url: String) {
+    val text = stringResource(label)
     val style = SpanStyle(MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
     Text(
         buildAnnotatedString {
-            append("$label ")
+            append("$text ")
             withLink(LinkAnnotation.Url(url, TextLinkStyles(style))) { append(url) }
         },
     )
 }
 
 @Composable
-private fun ScreenList(state: LazyListState, content: LazyListScope.() -> Unit) = Surface(Modifier.fillMaxSize()) {
+private fun ScreenList(state: LazyListState, content: LazyListScope.() -> Unit) = Surface(
+    Modifier.fillMaxSize(),
+    color = MaterialTheme.colorScheme.surfaceContainer,
+) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         LazyColumn(
-            Modifier.widthIn(max = 608.dp).fillMaxSize(),
+            Modifier.widthIn(max = 592.dp).fillMaxSize(),
             state,
-            contentPadding = PaddingValues(24.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )

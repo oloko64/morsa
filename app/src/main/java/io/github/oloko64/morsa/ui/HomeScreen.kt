@@ -5,13 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.oloko64.morsa.R
@@ -29,14 +26,15 @@ internal fun HomeScreen(onExtract: () -> Unit, onCompressFiles: () -> Unit, onCo
         Image(
             painter = painterResource(R.drawable.ic_launcher_foreground),
             contentDescription = null,
-            modifier = Modifier.align(Alignment.CenterHorizontally).size(144.dp).clip(CircleShape)
+            modifier = Modifier.align(Alignment.CenterHorizontally).size(176.dp).clip(scalloped)
                 .background(colorResource(R.color.ic_launcher_background)),
         )
         Text(
             stringResource(R.string.app_name),
             Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.displayMediumEmphasized,
         )
         Text(
             stringResource(R.string.home_intro),
@@ -44,10 +42,11 @@ internal fun HomeScreen(onExtract: () -> Unit, onCompressFiles: () -> Unit, onCo
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onExtract, Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_extract)) }
-        FilledTonalButton(onCompressFiles, Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_compress_files)) }
-        FilledTonalButton(onCompressFolder, Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_compress_folder)) }
-        TextButton(onSettings, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings)) }
+        MainButton(stringResource(R.string.home_extract), onExtract, Modifier.fillMaxWidth())
+        DividedButton(
+            stringResource(R.string.home_compress_files), onCompressFiles, stringResource(R.string.home_compress_folder), onCompressFolder,
+        )
+        PlainButton(stringResource(R.string.settings), onSettings, Modifier.fillMaxWidth())
     }
 }
 
@@ -58,9 +57,9 @@ internal fun PickerDialog(onSystem: () -> Unit, onOtherApp: () -> Unit, onDismis
     title = { Text(stringResource(R.string.picker_title)) },
     text = {
         Column {
-            TextButton(onSystem, Modifier.fillMaxWidth()) { Text(stringResource(R.string.picker_system)) }
-            TextButton(onOtherApp, Modifier.fillMaxWidth()) { Text(stringResource(R.string.picker_other)) }
+            PlainButton(stringResource(R.string.picker_system), onSystem, Modifier.fillMaxWidth())
+            PlainButton(stringResource(R.string.picker_other), onOtherApp, Modifier.fillMaxWidth())
         }
     },
-    confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    confirmButton = { PlainButton(stringResource(R.string.cancel), onDismiss) },
 )

@@ -34,6 +34,7 @@ internal object SevenZipWriter {
             override fun openVolume(index: Int) = openVolume.invoke(index).detachFd()
             override fun openInput(index: Int) = items[index].open().detachFd()
             override fun onSourceChanged(index: Int): Unit = throw ArchiveException.SourceChanged(items[index].path)
+            override fun onPacked(bytes: Long) = progress.onPacked(bytes)
             override fun onProgress(completed: Long, total: Long) = progress.onProgress(completed, total)
         }
         SevenZipNative.check(

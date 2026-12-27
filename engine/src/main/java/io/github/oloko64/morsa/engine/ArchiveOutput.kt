@@ -13,13 +13,17 @@ internal class ArchiveOutput(
     private var file: ParcelFileDescriptor? = null
     private var index = 0
     private var remaining = 0L
+    var written = 0L
+        private set
 
     fun write(data: ByteBuffer) {
         val end = data.limit()
         while (data.position() < end) {
             if (remaining == 0L) openNext()
             data.limit(minOf(end.toLong(), data.position() + remaining).toInt())
-            remaining -= Os.write(file!!.fileDescriptor, data)
+            val count = Os.write(file!!.fileDescriptor, data)
+            remaining -= count
+            written += count
             data.limit(end)
         }
     }

@@ -1,0 +1,64 @@
+# Build and release
+
+## Requirements
+
+- JDK 21
+- Android SDK with NDK `30.0.16248370`, and CMake 3.22.1 or later
+- The 7-Zip submodule: `git submodule update --init`
+
+Library versions are in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml). The SDK and NDK versions are in the `build.gradle.kts` file of each module, so change both.
+
+| Command | Result |
+|---|---|
+| `./gradlew assembleDebug` | Debug APK in `app/build/outputs/apk/debug` |
+| `./gradlew assembleRelease` | Optimized APK, unsigned unless the signing variables are set |
+| `./gradlew bundleRelease` | App bundle for Google Play in `app/build/outputs/bundle/release`, with the same signing rule |
+
+The app only includes `arm64-v8a` and `x86_64`.
+
+## CI
+
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push to every branch, and on pull requests from forks:
+
+| Job | Work |
+|---|---|
+| `build` | Unit tests, lint, debug and release builds, the app bundle, and the 16 KB alignment check |
+| `device-tests` | All device tests on Android 10, Android 16, and Android 16 with 16 KB pages, then the desktop check |
+| `release` | Only on `main`, after the other jobs pass |
+
+A run takes about 20 minutes, including the release. Failed jobs upload their reports as artifacts. A new push cancels an older run of the same branch, except on `main`.
+
+## Releases
+
+> [!WARNING]
+> Every push or merge to `main` that passes CI publishes a public release. This includes changes that only affect documentation.
+
+- The version is `0.2.N`. The first release is `0.2.0`, and every later one is one higher than the highest `v0.2.N` tag.
+- To start a new series such as `0.3`, change `VERSION_SERIES` in the workflow. The next release is then `0.3.0`.
+- Android compares the `versionCode`, not this version. It is the number of the CI run, so it always increases.
+- The job creates the tag `v0.2.N` and a GitHub release with the signed APK and its SHA-256 checksum.
+- Local builds have the version `dev`.
+
+## Google Play
+
+Google Play takes an app bundle (`.aab`) instead of an APK. The release job builds and signs it with the same version as the APK. It is not part of the public release. Download it from the page of the CI run, as the artifact `play-store-bundle`, or with:
+
+```bash
+gh run download <run id> --name play-store-bundle
+```
+
+GitHub deletes the artifact after 90 days. The upload to Play Console is done by hand.
+
+- Give Google the existing signing key when you create the app in Play Console. With a key made by Google, the copies from GitHub and from Google Play could not update each other.
+- Google Play only accepts a `versionCode` that it has not seen before. Every CI run has a new one, but a repeated run keeps its number.
+- The bundle always contains both languages, because the language of the app can differ from the languages of the phone.
+- The store texts and images are in [`fastlane/metadata/android`](../fastlane/metadata/android), one folder for each language. They are copied to Play Console by hand. The limits are 30 characters for the title, 80 for the short description and 4,000 for the full description.
+- The icon comes from `design/icon.svg`, and the feature graphic from `design/feature-graphic.svg`.
+- The [privacy policy](../PRIVACY.md) must stay at the same address, because the app and Google Play link to it. Update it when the app stores something new or gets another permission.
+
+## Signing
+
+- The repository secrets `MORSA_KEYSTORE_BASE64` and `MORSA_KEYSTORE_PASSWORD` hold the key and its password.
+- [`scripts/setup-signing.sh`](../scripts/setup-signing.sh) created them. It runs only once and refuses to replace an existing key file.
+- Android only installs an update that has the same signature. If the key is lost, installed copies cannot be updated, so keep a backup of the key file and the password outside GitHub.
+- A run only sees the secrets that existed when it was queued. After adding secrets, start a new run.

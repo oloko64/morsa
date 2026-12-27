@@ -146,7 +146,7 @@ internal class CompressController(private val context: Context, private val sett
     fun start() {
         val draft = (state.value as? CompressState.Editing)?.draft ?: return
         cancelled = false
-        mutableState.value = CompressState.Running(fileName(draft), Phase.COMPRESSING, null, isCancelling = false)
+        mutableState.value = CompressState.Running(fileName(draft), draft.bytes)
         val (folders, files) = draft.sources.partition { it.isFolder }
         JobService.start(
             context,
@@ -207,9 +207,9 @@ internal class CompressController(private val context: Context, private val sett
         )
         write(output, draft.splitBytes, items, options, password)
         if (draft.verify) {
-            mutableState.update { if (it is CompressState.Running) it.copy(phase = Phase.VERIFYING, fraction = null) else it }
+            mutableState.update { if (it is CompressState.Running) it.copy(phase = Phase.VERIFYING, fraction = null, millisLeft = null) else it }
             read(output, fileName(draft), password).use { reader ->
-                reader.verifyAgainst(items, draft.format.isSingleFile, throttled())
+                reader.verifyAgainst(items, draft.format.isSingleFile, Updates(Phase.VERIFYING))
             }
         }
         if (cancelled) throw ArchiveException.Cancelled()
@@ -222,14 +222,15 @@ internal class CompressController(private val context: Context, private val sett
             archiveBytes = committed.bytes,
             isVerified = draft.verify,
             viewIntent = committed.viewIntent,
+            generatedPassword = password.takeIf { draft.generatedFrom != null },
         )
     }
 
     private fun write(output: ArchiveOutput, splitBytes: Long?, items: List<SourceItem>, options: CreateOptions, password: String?) =
         if (splitBytes == null) {
-            Archives.create(output.openPart(0), items, options, password, throttled())
+            Archives.create(output.openPart(0), items, options, password, Updates(Phase.COMPRESSING))
         } else {
-            Archives.createSplit(splitBytes, output::openPart, items, options, password, throttled())
+            Archives.createSplit(splitBytes, output::openPart, items, options, password, Updates(Phase.COMPRESSING))
         }
 
     private fun read(output: ArchiveOutput, name: String, password: String?): ArchiveReader {
@@ -272,16 +273,29 @@ internal class CompressController(private val context: Context, private val sett
         return minOf(available, staged) < FULL_BELOW_BYTES
     }
 
-    private fun throttled(): ProgressListener {
-        var last = 0L
-        return ProgressListener { completed, total ->
+    /** Shows the progress of one phase, but not every call of the engine. */
+    private inner class Updates(private val phase: Phase) : ProgressListener {
+        private val timeLeft = TimeLeft(SystemClock::elapsedRealtime)
+        private var last = 0L
+        private var packed: Long? = null
+
+        override fun onPacked(bytes: Long) {
+            packed = bytes
+        }
+
+        override fun onProgress(completed: Long, total: Long): Boolean {
             val now = SystemClock.elapsedRealtime()
-            if (now - last >= UPDATE_INTERVAL_MS) {
+            if (now - last >= UPDATE_INTERVAL_MS || completed >= total) {
                 last = now
                 val fraction = if (total > 0) (completed.toDouble() / total).toFloat().coerceIn(0f, 1f) else null
-                mutableState.update { if (it is CompressState.Running) it.copy(fraction = fraction) else it }
+                val left = fraction?.let(timeLeft::after)
+                mutableState.update {
+                    if (it !is CompressState.Running) return@update it
+                    val pieces = if (phase == Phase.COMPRESSING) it.pieces.advance(completed, total, packed) else it.pieces
+                    it.copy(fraction = fraction, millisLeft = left, pieces = pieces)
+                }
             }
-            !cancelled
+            return !cancelled
         }
     }
 

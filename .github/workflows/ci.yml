@@ -29,7 +29,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Unit tests, lint and builds
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease bundleRelease
       - name: Check 16 KB page alignment
         run: |
           zipalign=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
@@ -106,7 +106,7 @@ jobs:
       contents: write
     env:
       MORSA_BUILD_NUMBER: ${{ github.run_number }}
-      TAG: v0.1.${{ github.run_number }}
+      VERSION_SERIES: "0.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,7 +115,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Build the signed APK
+      - name: Choose the next version
+        run: |
+          set -o pipefail
+          last=$(git ls-remote --tags --refs origin "v$VERSION_SERIES.*" | sed 's/.*\.//' | sort -n | tail -1)
+          version="$VERSION_SERIES.$((${last:--1} + 1))"
+          echo "MORSA_VERSION=$version" >>"$GITHUB_ENV"
+          echo "TAG=v$version" >>"$GITHUB_ENV"
+      - name: Build the signed APK and app bundle
         env:
           KEYSTORE_BASE64: ${{ secrets.MORSA_KEYSTORE_BASE64 }}
           MORSA_KEYSTORE_PASSWORD: ${{ secrets.MORSA_KEYSTORE_PASSWORD }}
@@ -126,7 +133,7 @@ jobs:
             exit 1
           fi
           base64 --decode <<<"$KEYSTORE_BASE64" >"$MORSA_KEYSTORE_FILE"
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease bundleRelease
           rm "$MORSA_KEYSTORE_FILE"
       - name: Verify the APK
         run: |
@@ -137,6 +144,16 @@ jobs:
           mkdir dist
           cp "$apk" "dist/morsa-$TAG.apk"
           (cd dist && sha256sum "morsa-$TAG.apk" >"morsa-$TAG.apk.sha256")
+      - name: Verify the app bundle
+        run: |
+          aab=app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$aab" | grep -q "jar verified"
+          cp "$aab" "morsa-$TAG.aab"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-store-bundle
+          path: morsa-*.aab
+          if-no-files-found: error
       - name: Create the tag and release
         env:
           GH_TOKEN: ${{ github.token }}

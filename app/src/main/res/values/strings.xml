@@ -83,7 +83,7 @@
     <string name="compress_title">New archive</string>
     <string name="default_archive_name">Archive</string>
     <string name="archive_name">Name</string>
-    <string name="remove">Remove</string>
+    <string name="remove_source">Remove %1$s</string>
     <string name="show_all">Show all %1$d</string>
     <string name="add_files">Add files</string>
     <string name="add_folder">Add folder</string>
@@ -122,6 +122,22 @@
     <string name="password_zip_unsupported">Zip passwords can only have up to 99 English letters, digits and symbols. Use 7z for any other password.</string>
     <string name="password_unavailable">The %1$s format has no password protection. Choose 7z or zip to use one.</string>
     <string name="password_lost">Nobody can recover a lost password.</string>
+    <string name="password_generate">Generate password</string>
+    <string name="password_generated">Generated password</string>
+    <string name="password_new">New password</string>
+    <string name="password_copy">Copy</string>
+    <string name="password_copied">Copied</string>
+    <string name="password_copy_again">Copy password</string>
+    <string name="password_remove">Remove</string>
+    <string name="password_on_clipboard">Password copied</string>
+    <string name="characters_letters">Letters</string>
+    <string name="characters_numbers">Numbers</string>
+    <string name="characters_symbols">Symbols</string>
+    <string name="password_weaker">Weaker than with letters, but still very hard to guess.</string>
+    <string name="password_will_copy">If you do not copy it, Morsa copies it when you tap Compress.</string>
+    <string name="password_keep_safe">Save it somewhere safe, such as a password manager.</string>
+    <string name="password_save_title">Save your password now</string>
+    <string name="password_save_message">The password is on your clipboard. Morsa does not keep it, and nobody can recover it.</string>
     <string name="encrypt_names">Encrypt file names</string>
     <string name="encrypt_names_help">Nobody can see what the archive contains without the password.</string>
     <string name="encryption">Encryption</string>
@@ -138,6 +154,21 @@
     <string name="memory_too_much">Needs about %1$s of memory, which this phone does not have free. Lower the level, dictionary or threads.</string>
     <string name="compressing">Compressing…</string>
     <string name="verifying">Checking the archive…</string>
+    <string name="map_help">Each square is an equal share of your files. The smaller it gets, the more space was saved.</string>
+    <string name="read_of">read of %1$s</string>
+    <string name="checked_of">checked of %1$s</string>
+    <string name="in_the_archive">in the archive</string>
+    <string name="time_estimating">Estimating the time…</string>
+    <string name="time_under_a_minute">Less than a minute left</string>
+    <plurals name="minutes_left">
+        <item quantity="one">About %1$d minute left</item>
+        <item quantity="other">About %1$d minutes left</item>
+    </plurals>
+    <plurals name="hours_left">
+        <item quantity="one">About %1$d hour left</item>
+        <item quantity="other">About %1$d hours left</item>
+    </plurals>
+    <string name="finishing">Finishing…</string>
     <string name="compressing_title">Compressing %1$s</string>
     <string name="verifying_title">Checking %1$s</string>
     <string name="compressed_title">Archive created</string>
@@ -157,6 +188,15 @@
     <string name="theme_system">Same as the system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="setting_colors">Colors</string>
+    <string name="colors_wallpaper">Wallpaper</string>
+    <string name="colors_morsa">Morsa</string>
+    <string name="colors_blue">Blue</string>
+    <string name="colors_green">Green</string>
+    <string name="colors_teal">Teal</string>
+    <string name="colors_pink">Pink</string>
+    <string name="colors_purple">Purple</string>
+    <string name="colors_blue_yellow">Blue and yellow</string>
     <string name="setting_picker">Choose files with</string>
     <string name="setting_picker_help">Folders always use the Android file picker.</string>
     <string name="setting_folder">Save new files to</string>
@@ -187,6 +227,7 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_description">Compresses and extracts archives, with full control over formats, methods and encryption.</string>
     <string name="about_source">Source code:</string>
+    <string name="about_privacy">Privacy policy:</string>
     <string name="about_third_party">Third-party software</string>
     <string name="about_third_party_help">Morsa includes the software below. Tap a name to read its license. The licenses are in English.</string>
     <string name="about_seven_zip">Morsa uses the 7-Zip library, without changes. 7-Zip and its use are covered by the GNU Lesser General Public License, and its RAR code also by the unRAR restriction: it may not be used to develop a RAR (WinRAR) compatible archiver. The link below leads to the exact source code of this version. Morsa’s own source code is public too, so you can change 7-Zip and build the app with it.</string>

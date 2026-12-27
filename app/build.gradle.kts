@@ -20,7 +20,7 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = buildNumber
-        versionName = "0.1.$buildNumber"
+        versionName = providers.environmentVariable("MORSA_VERSION").orNull ?: "dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -49,6 +49,13 @@ android {
 
     sourceSets {
         getByName("androidTest").assets.directories.add("../engine/src/androidTest/assets")
+    }
+
+    bundle {
+        language {
+            // The app language can differ from the languages of the phone, which decide what Play installs.
+            enableSplit = false
+        }
     }
 
     androidResources {

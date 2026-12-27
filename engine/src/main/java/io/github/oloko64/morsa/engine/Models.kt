@@ -37,6 +37,12 @@ interface OutputSink {
 fun interface ProgressListener {
     /** Returns false to cancel. [total] is 0 when unknown. */
     fun onProgress(completed: Long, total: Long): Boolean
+
+    /**
+     * How large the archive is with everything up to the next [onProgress]. Only called while creating one, and never
+     * for formats where the size is known too late to be useful.
+     */
+    fun onPacked(bytes: Long) {}
 }
 
 enum class FailureReason { UNSAFE_PATH, LINK, UNSUPPORTED_METHOD, CORRUPT, WRONG_PASSWORD }
