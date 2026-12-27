@@ -46,14 +46,15 @@ data class ZipOptions(
     val encryption: ZipEncryption = ZipEncryption.AES_256,
 ) : CreateOptions
 
+/** Without a number of threads, one is used. */
 sealed interface StreamCompression {
     data object None : StreamCompression
     data class Gzip(val level: Int = 6) : StreamCompression
     data class Bzip2(val level: Int = 9) : StreamCompression
-    data class Xz(val level: Int = 6, val threads: Int = 1) : StreamCompression
+    data class Xz(val level: Int = 6, val threads: Int? = null) : StreamCompression
 
     /** [longDistanceWindowLog] enables long-distance matching. Values above 27 need extra flags to extract. */
-    data class Zstd(val level: Int = 3, val longDistanceWindowLog: Int? = null, val threads: Int = 1) : StreamCompression
+    data class Zstd(val level: Int = 3, val longDistanceWindowLog: Int? = null, val threads: Int? = null) : StreamCompression
     data class Lz4(
         val level: Int = 1,
         val blockSize: Lz4BlockSize = Lz4BlockSize.MIB_4,

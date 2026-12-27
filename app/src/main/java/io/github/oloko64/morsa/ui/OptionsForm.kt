@@ -185,7 +185,7 @@ private fun SevenZipForm(options: SevenZipOptions, processors: Int, onChange: (C
         onChoose = { onChange(options.copy(solid = it)) },
     )
     if (options.method is SevenZipMethod.Lzma2 || options.method is SevenZipMethod.Lzma || options.method == SevenZipMethod.Bzip2) {
-        AutomaticThreads(options.threads, processors) { onChange(options.copy(threads = it)) }
+        Threads(options.threads, processors) { onChange(options.copy(threads = it)) }
     }
 }
 
@@ -225,7 +225,7 @@ private fun ZipForm(options: ZipOptions, processors: Int, onChange: (CreateOptio
         ZipMethod.Bzip2, ZipMethod.Store -> Unit
     }
     if (options.method != ZipMethod.Store) {
-        AutomaticThreads(options.threads, processors) { onChange(options.copy(threads = it)) }
+        Threads(options.threads, processors) { onChange(options.copy(threads = it)) }
     }
 }
 
@@ -277,13 +277,7 @@ private fun Order(value: Int, choices: List<Int>, onChoose: (Int) -> Unit) =
     Choice(stringResource(R.string.option_order), value, choices, { it.toString() }, onChoose = onChoose)
 
 @Composable
-private fun Threads(value: Int, processors: Int, onChoose: (Int) -> Unit) = Choice(
-    stringResource(R.string.option_threads), value, Choices.threads.filter { it <= processors || it == value }, { it.toString() },
-    onChoose = onChoose,
-)
-
-@Composable
-private fun AutomaticThreads(value: Int?, processors: Int, onChoose: (Int?) -> Unit) = Choice(
+private fun Threads(value: Int?, processors: Int, onChoose: (Int?) -> Unit) = Choice(
     stringResource(R.string.option_threads),
     value,
     listOf(null) + Choices.threads.filter { it <= processors || it == value },

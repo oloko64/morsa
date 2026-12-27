@@ -10,11 +10,16 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import io.github.oloko64.morsa.compress.ArchiveFormat
 import io.github.oloko64.morsa.compress.CompressState
+import io.github.oloko64.morsa.compress.Preset
+import io.github.oloko64.morsa.compress.Profile
 import io.github.oloko64.morsa.compress.level
 import io.github.oloko64.morsa.compress.withLevel
 import io.github.oloko64.morsa.engine.ArchiveException
 import io.github.oloko64.morsa.engine.ArchiveReader
 import io.github.oloko64.morsa.engine.Archives
+import io.github.oloko64.morsa.engine.MIB
+import io.github.oloko64.morsa.engine.ZipEncryption
+import io.github.oloko64.morsa.engine.ZipOptions
 import io.github.oloko64.morsa.settings.Picker
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -37,17 +42,18 @@ class CompressFlowTest : FlowTest() {
 
     @Before
     fun startFromInitialSettings() = runBlocking {
-        settings.resetOptions()
-        settings.setFormat(ArchiveFormat.SEVEN_ZIP)
+        Profile.entries.forEach { settings.forget(it) }
         settings.setPicker(Picker.SYSTEM)
         settings.setVerify(true)
     }
 
     @After
     fun restoreSettings() = runBlocking {
-        settings.resetOptions()
-        savedBefore.options.forEach { (format, options) -> settings.saveOptions(format, options) }
-        settings.setFormat(savedBefore.format)
+        savedBefore.lastUsed.forEach { (profile, preset) ->
+            settings.forget(profile)
+            // The last one remembered also becomes the format to start with.
+            preset.options.entries.sortedBy { it.key == preset.format }.forEach { settings.remember(profile, it.key, it.value) }
+        }
         settings.setPicker(savedBefore.picker)
         settings.setVerify(savedBefore.verify)
     }
@@ -108,9 +114,6 @@ class CompressFlowTest : FlowTest() {
         scrollTo(R.string.password_mismatch)
         assertFalse(scrollTo(R.string.compress).parent.isEnabled && scrollTo(R.string.compress).isEnabled)
         password(1, secret)
-        scrollTo(R.string.advanced_show).click()
-        scrollTo(R.string.save_as_default).click()
-        scrollTo(R.string.saved_as_default)
         compress()
         find(R.string.compressed_title)
         val file = File(output, created().single())
@@ -121,29 +124,107 @@ class CompressFlowTest : FlowTest() {
         assertEquals(emptyList<File>(), stored.toList())
     }
 
-    @Test
-    fun remembersTheDefaultsOfEachFormatUntilTheyAreReset() {
-        share(uri("mixed.7z"))
-        find(R.string.compress_title)
-        compressor.edit { it.copy(options = it.options + (it.format to it.currentOptions.withLevel(9))) }
-        scrollTo(R.string.advanced_show).click()
-        scrollTo(R.string.save_as_default).click()
-        waitUntil { saved().options.keys == setOf(ArchiveFormat.SEVEN_ZIP) }
-        scrollTo(R.string.cancel).click()
+    private val draft get() = (compressor.state.value as CompressState.Editing).draft
 
-        share(uri("mixed.7z"))
+    private fun choose(format: ArchiveFormat, level: Int) =
+        compressor.edit { it.copy(format = format, options = it.options + (format to format.initial.withLevel(level))) }
+
+    private fun assertChosen(format: ArchiveFormat, level: Int) {
         find(R.string.compress_title)
-        val draft = (compressor.state.value as CompressState.Editing).draft
-        assertEquals(9, draft.currentOptions.level)
-        assertEquals(5, draft.copy(format = ArchiveFormat.ZIP).currentOptions.level)
+        assertEquals(format to level, draft.format to draft.currentOptions.level)
+    }
+
+    private fun finish() {
+        compress()
+        find(R.string.compressed_title)
+        find(R.string.done).click()
+        find(R.string.home_extract)
+    }
+
+    private fun shareOne() = share(uri("mixed.7z"))
+
+    private fun shareTwo() = share(uri("mixed.7z"), uri("secret.zip"))
+
+    @Test
+    fun startsWithWhatWasUsedLastForOneFileAndForSeveral() {
+        shareOne()
+        assertChosen(ArchiveFormat.SEVEN_ZIP, 5)
+        choose(ArchiveFormat.ZST, 9)
+        finish()
+
+        shareTwo()
+        assertChosen(ArchiveFormat.SEVEN_ZIP, 5)
+        choose(ArchiveFormat.TAR_ZST, 12)
+        finish()
+
+        shareOne()
+        assertChosen(ArchiveFormat.ZST, 9)
+        scrollTo(context.getString(R.string.format_single, "zst"))
+        scrollTo(R.string.cancel).click()
+        find(R.string.home_extract)
+
+        shareTwo()
+        assertChosen(ArchiveFormat.TAR_ZST, 12)
         scrollTo(R.string.cancel).click()
 
         find(R.string.settings).click()
-        scrollTo(R.string.reset).click()
-        scrollTo(R.string.setting_defaults_none)
-        assertTrue(saved().options.isEmpty())
+        scrollTo(context.getString(R.string.last_used_level, "zst", 9))
+        scrollTo(context.getString(R.string.last_used_level, "tar.zst", 12))
+        scrollTo(R.string.profile_single_file)
+        device.findObjects(By.pkg(context.packageName).text(context.getString(R.string.reset))).minBy { it.visibleBounds.top }.click()
+        waitUntil { saved().lastUsed[Profile.SINGLE_FILE] == Preset() }
+        assertEquals(ArchiveFormat.TAR_ZST, saved().lastUsed.getValue(Profile.GROUP).format)
         device.pressBack()
         find(R.string.home_extract)
+    }
+
+    @Test
+    fun switchesTheProfileWhenFilesAreAddedAndKeepsChanges() {
+        runBlocking {
+            settings.remember(Profile.SINGLE_FILE, ArchiveFormat.ZST, ArchiveFormat.ZST.initial.withLevel(9))
+            settings.remember(Profile.GROUP, ArchiveFormat.ZIP, ArchiveFormat.ZIP.initial.withLevel(3))
+        }
+        shareOne()
+        assertChosen(ArchiveFormat.ZST, 9)
+        compressor.add(listOf(uri("secret.zip")))
+        waitUntil { (compressor.state.value as? CompressState.Editing)?.draft?.files == 2 }
+        assertChosen(ArchiveFormat.ZIP, 3)
+        compressor.remove(draft.sources.last())
+        assertChosen(ArchiveFormat.ZST, 9)
+
+        choose(ArchiveFormat.ZST, 7)
+        compressor.add(listOf(uri("secret.zip")))
+        waitUntil { (compressor.state.value as? CompressState.Editing)?.draft?.files == 2 }
+        assertChosen(ArchiveFormat.TAR_ZST, 7)
+    }
+
+    @Test
+    fun remembersOnlyFinishedArchivesAndNothingUnsafe() {
+        share(uri("report.bin", "changing"))
+        find(R.string.compress_title)
+        choose(ArchiveFormat.ZST, 9)
+        compress()
+        find(R.string.compress_verification_failed)
+        find(R.string.back_to_options).click()
+        find(R.string.compress_title)
+        scrollTo(R.string.cancel).click()
+        find(R.string.home_extract)
+        assertEquals(Preset(), saved().lastUsed[Profile.SINGLE_FILE])
+
+        shareOne()
+        find(R.string.compress_title)
+        val zipCrypto = ZipOptions(level = 9, encryption = ZipEncryption.ZIP_CRYPTO)
+        compressor.edit {
+            it.copy(
+                format = ArchiveFormat.ZIP, options = it.options + (ArchiveFormat.ZIP to zipCrypto), customName = "once",
+                splitBytes = 100 * MIB, verify = false, password = "secret", repeatedPassword = "secret",
+            )
+        }
+        finish()
+        shareOne()
+        assertChosen(ArchiveFormat.ZIP, 9)
+        assertEquals(zipCrypto.copy(encryption = ZipEncryption.AES_256), draft.currentOptions)
+        assertEquals(listOf(null, null, true, "", ""), draft.run { listOf(customName, splitBytes, verify, password, repeatedPassword) })
     }
 
     @Test

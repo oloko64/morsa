@@ -14,7 +14,7 @@
 - **Many formats:** create 7z, zip, tar and compressed tar archives, and extract those plus RAR, ISO, CAB and more.
 - **Detailed options:** choose the method, level, dictionary size, solid blocks and threads, depending on the format.
 - **Strong encryption:** AES-256 for 7z and zip, with optional header encryption in 7z to hide file names.
-- **Saved defaults:** each format remembers its own settings. Passwords are never saved.
+- **Remembers your choices:** Morsa starts with the format and options you used last, separately for single files and for folders or multiple files. Passwords are never saved.
 - **Archive viewer:** look inside an archive and extract only what you need.
 - **Split archives:** create numbered parts of any size, and open numbered parts, RAR volumes and `.z01` zip sets.
 - **Checked results:** each new archive is compared with the original files before it is shown as complete.

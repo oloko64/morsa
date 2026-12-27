@@ -233,13 +233,15 @@ internal object OptionsCodec {
                     ZipMethod.Store -> ZipMethod.Store
                 },
                 threads = threads,
-                encryption = ZipEncryption.entries.find { it.name == values["encryption"] } ?: initial.encryption,
+                // ZipCrypto is weak, so it has to be chosen again each time.
+                encryption = ZipEncryption.entries.find { it.name == values["encryption"] && it != ZipEncryption.ZIP_CRYPTO }
+                    ?: initial.encryption,
             )
             is TarOptions, is SingleFileOptions -> when (val stream = initial.stream) {
-                is StreamCompression.Xz -> initial.withStream(stream.copy(threads = threads ?: 1))
+                is StreamCompression.Xz -> initial.withStream(stream.copy(threads = threads))
                 is StreamCompression.Zstd -> initial.withStream(
                     stream.copy(
-                        threads = threads ?: 1,
+                        threads = threads,
                         longDistanceWindowLog = if (flag("long", false)) Choices.LONG_WINDOW_LOG else null,
                     ),
                 )

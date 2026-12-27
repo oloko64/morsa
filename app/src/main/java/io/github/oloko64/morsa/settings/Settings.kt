@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -13,6 +14,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.oloko64.morsa.compress.ArchiveFormat
 import io.github.oloko64.morsa.compress.OptionsCodec
+import io.github.oloko64.morsa.compress.Preset
+import io.github.oloko64.morsa.compress.Profile
+import io.github.oloko64.morsa.compress.stream
 import io.github.oloko64.morsa.engine.CreateOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,28 +25,60 @@ internal enum class Picker { SYSTEM, OTHER_APP, ASK }
 
 internal data class Settings(
     val picker: Picker = Picker.SYSTEM,
-    val format: ArchiveFormat = ArchiveFormat.SEVEN_ZIP,
     /** Null means Download/Morsa. */
     val folder: Uri? = null,
     val verify: Boolean = true,
-    /** Only the formats whose options were changed. */
-    val options: Map<ArchiveFormat, CreateOptions> = emptyMap(),
-) {
-    fun optionsFor(format: ArchiveFormat) = options[format] ?: format.initial
+    /** Has every profile. Those that were never used have an empty preset. */
+    val lastUsed: Map<Profile, Preset> = Profile.entries.associateWith { Preset() },
+)
+
+private val OLD_FORMAT = stringPreferencesKey("format")
+private fun oldKey(format: ArchiveFormat) = stringPreferencesKey("options_${format.name}")
+private fun formatKey(profile: Profile) = stringPreferencesKey("format_${profile.name}")
+private fun optionsKey(profile: Profile, format: ArchiveFormat) = stringPreferencesKey("options_${profile.name}_${format.name}")
+
+/** Earlier versions had one set of defaults, which the user saved by hand. It becomes the start of both profiles. */
+internal object ProfilesMigration : DataMigration<Preferences> {
+    private val oldKeys = ArchiveFormat.entries.map(::oldKey) + OLD_FORMAT
+
+    override suspend fun shouldMigrate(currentData: Preferences) = oldKeys.any { it in currentData }
+
+    override suspend fun migrate(currentData: Preferences): Preferences = currentData.toMutablePreferences().apply {
+        for (profile in Profile.entries) {
+            this[OLD_FORMAT]?.let { this[formatKey(profile)] = it }
+            for (format in ArchiveFormat.entries.filter { profile == Profile.SINGLE_FILE || !it.isSingleFile }) {
+                val options = this[oldKey(format)] ?: continue
+                // One thread was the initial value of these formats, not a choice.
+                this[optionsKey(profile, format)] =
+                    if (format.initial.stream == null) options else options.split(';').filter { it != "threads=1" }.joinToString(";")
+            }
+        }
+        oldKeys.forEach { remove(it) }
+    }.toPreferences()
+
+    override suspend fun cleanUp() = Unit
 }
 
-private val Context.store by preferencesDataStore("settings", ReplaceFileCorruptionHandler { emptyPreferences() })
+private val Context.store by preferencesDataStore(
+    "settings", ReplaceFileCorruptionHandler { emptyPreferences() }, { listOf(ProfilesMigration) },
+)
 
 internal class SettingsRepository(private val context: Context) {
     val settings: Flow<Settings> = context.store.data.map { read(it) }
 
     private fun read(stored: Preferences) = Settings(
         picker = Picker.entries.find { it.name == stored[PICKER] } ?: Picker.SYSTEM,
-        format = ArchiveFormat.entries.find { it.name == stored[FORMAT] } ?: ArchiveFormat.SEVEN_ZIP,
         folder = stored[FOLDER]?.toUri()?.takeIf(::isWritable),
         verify = stored[VERIFY] ?: true,
-        options = buildMap {
-            ArchiveFormat.entries.forEach { format -> stored[key(format)]?.let { put(format, OptionsCodec.decode(format, it)) } }
+        lastUsed = Profile.entries.associateWith { profile ->
+            Preset(
+                ArchiveFormat.entries.find { it.name == stored[formatKey(profile)] } ?: ArchiveFormat.SEVEN_ZIP,
+                buildMap {
+                    ArchiveFormat.entries.forEach { format ->
+                        stored[optionsKey(profile, format)]?.let { put(format, OptionsCodec.decode(format, it)) }
+                    }
+                },
+            )
         },
     )
 
@@ -51,8 +87,6 @@ internal class SettingsRepository(private val context: Context) {
         context.contentResolver.persistedUriPermissions.any { it.uri == folder && it.isWritePermission }
 
     suspend fun setPicker(picker: Picker) = edit { it[PICKER] = picker.name }
-
-    suspend fun setFormat(format: ArchiveFormat) = edit { it[FORMAT] = format.name }
 
     suspend fun setVerify(verify: Boolean) = edit { it[VERIFY] = verify }
 
@@ -65,11 +99,14 @@ internal class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveOptions(format: ArchiveFormat, options: CreateOptions) =
-        edit { it[key(format)] = OptionsCodec.encode(options) }
+    suspend fun remember(profile: Profile, format: ArchiveFormat, options: CreateOptions) = edit {
+        it[formatKey(profile)] = format.name
+        it[optionsKey(profile, format)] = OptionsCodec.encode(options)
+    }
 
-    suspend fun resetOptions(format: ArchiveFormat? = null) = edit { stored ->
-        (if (format == null) ArchiveFormat.entries else listOf(format)).forEach { stored.remove(key(it)) }
+    suspend fun forget(profile: Profile) = edit { stored ->
+        stored.remove(formatKey(profile))
+        ArchiveFormat.entries.forEach { stored.remove(optionsKey(profile, it)) }
     }
 
     private suspend fun edit(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
@@ -79,10 +116,7 @@ internal class SettingsRepository(private val context: Context) {
     private companion object {
         const val FOLDER_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val PICKER = stringPreferencesKey("picker")
-        val FORMAT = stringPreferencesKey("format")
         val FOLDER = stringPreferencesKey("folder")
         val VERIFY = booleanPreferencesKey("verify")
-
-        fun key(format: ArchiveFormat) = stringPreferencesKey("options_${format.name}")
     }
 }

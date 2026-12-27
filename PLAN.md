@@ -1,6 +1,6 @@
 # Morsa: implementation plan
 
-An Android app that compresses and extracts as many archive formats as is practical, with detailed options for each format and sensible saved defaults.
+An Android app that compresses and extracts as many archive formats as is practical, with detailed options for each format and the last choices remembered.
 
 Status: all six steps are complete. The name and icon are approved.
 
@@ -66,8 +66,8 @@ The Compress screen shows the format, a level preset and the password field. An 
 |---|---|---|
 | 7z | Method (LZMA2, LZMA, PPMd, BZip2, Deflate, Store), level, dictionary size, word size, solid block size, threads. PPMd shows memory and order instead of dictionary and word size | LZMA2, level 5, 16 MB dictionary, solid |
 | zip | Method (Deflate, Deflate64, BZip2, LZMA, PPMd, Store), level, word size or dictionary size where the method uses it, threads where supported | Deflate, level 5 |
-| tar.xz, .xz | Level, threads | Level 6 |
-| tar.zst, .zst | Level, long-distance matching, threads | Level 3 |
+| tar.xz, .xz | Level, threads | Level 6, automatic threads |
+| tar.zst, .zst | Level, long-distance matching, threads | Level 3, automatic threads |
 | tar.gz, .gz | Level | Level 6 |
 | tar.bz2 | Level | Level 9 |
 | tar.lz4 | Level, block size, checksums | Level 1 |
@@ -91,12 +91,15 @@ The Compress screen shows the format, a level preset and the password field. An 
 - ZipCrypto is weak. It is offered only for compatibility and carries a warning.
 - Encrypted 7z, zip and RAR archives can be extracted, including those with encrypted headers.
 
-## Saved defaults
+## Last used options
 
-- Each format keeps its own saved options, and the app also saves the default format.
-- Changes on the Compress screen apply to that job only. **Save as default** stores them for that format.
-- **Reset** restores the initial defaults for one format or for all formats.
-- Encryption preferences, such as method and header encryption, are saved. Passwords are never saved.
+- The app starts with the choices of the last archive. There are two profiles: one for a single file, and one for folders and multiple files.
+- Each profile keeps its last format, and for every format the level, method and advanced options, including 7z header encryption.
+- The choices are saved only after an archive is complete, for the profile that matches what was compressed.
+- Not saved: passwords, names, chosen files, split size, a folder chosen for one archive, turning off the check, and ZipCrypto. These belong to one archive or make the next one less safe.
+- When added files change the profile, its last choices are loaded, unless the user already changed something. Then only a format that no longer fits changes, such as zst to tar.zst with the same options.
+- **Reset** on the Compress screen restores the initial options of the format. **Reset** in the settings clears one profile.
+- Defaults saved by hand in earlier versions are copied to both profiles once.
 - Settings are stored with Jetpack DataStore.
 
 ## Technology
@@ -268,8 +271,9 @@ Decisions made while building it:
 
 - Save and reset defaults for each format.
 - Add settings for the preferred picker, default format and output folder.
+- Later replaced: the last used options are saved automatically, in two profiles, instead of defaults saved by hand.
 
-Done when saved defaults survive an app restart, reset works, and no password is written to storage.
+Done when saved options survive an app restart, reset works, and no password is written to storage.
 
 ### 5. Archive viewer (done)
 

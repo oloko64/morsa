@@ -114,8 +114,6 @@
     <string name="advanced_hide">Ocultar opções</string>
     <string name="verify">Conferir o arquivo no final</string>
     <string name="verify_help">Compara todo o conteúdo com os arquivos originais. Leva mais tempo.</string>
-    <string name="save_as_default">Salvar como padrão</string>
-    <string name="saved_as_default">Salvo</string>
     <string name="reset">Redefinir</string>
     <string name="memory">Usa cerca de %1$s de memória para compactar e %2$s para extrair.</string>
     <string name="memory_tight">Usa cerca de %1$s de memória, o que é muito para este telefone. O Android pode interromper o Morsa ou fechar outros apps.</string>
@@ -141,10 +139,12 @@
     <string name="setting_picker_help">Pastas sempre usam o seletor do Android.</string>
     <string name="setting_folder">Salvar novos arquivos em</string>
     <string name="setting_folder_reset">Usar Download/Morsa</string>
-    <string name="setting_defaults">Opções salvas</string>
-    <string name="setting_defaults_none">Nenhuma ainda. Use “Salvar como padrão” ao criar um arquivo para manter as opções daquele formato. Senhas nunca são salvas.</string>
-    <string name="reset_all">Redefinir tudo</string>
-    <string name="reset_all_question">Redefinir as opções salvas de todos os formatos?</string>
+    <string name="last_used">Últimas opções usadas</string>
+    <string name="last_used_help">Cada novo arquivo começa com o que você usou por último. Senhas, nomes, tamanhos de divisão e ZipCrypto nunca são mantidos.</string>
+    <string name="profile_single_file">Um único arquivo</string>
+    <string name="profile_group">Pastas e vários arquivos</string>
+    <string name="last_used_none">Nada ainda. Começa com 7z.</string>
+    <string name="last_used_level">%1$s, nível %2$d</string>
     <plurals name="file_count">
         <item quantity="one">%1$d arquivo</item>
         <item quantity="many">%1$d arquivos</item>

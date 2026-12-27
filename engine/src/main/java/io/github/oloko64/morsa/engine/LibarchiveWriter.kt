@@ -164,13 +164,13 @@ internal object LibarchiveWriter {
             is StreamCompression.Xz -> {
                 Archive.writeAddFilterXz(archive)
                 option("xz", "compression-level", compression.level)
-                option("xz", "threads", compression.threads)
+                option("xz", "threads", compression.threads ?: 1)
             }
             is StreamCompression.Zstd -> {
                 Archive.writeAddFilterZstd(archive)
                 option("zstd", "compression-level", compression.level)
                 compression.longDistanceWindowLog?.let { option("zstd", "long", it) }
-                option("zstd", "threads", compression.threads)
+                option("zstd", "threads", compression.threads ?: 1)
             }
             is StreamCompression.Lz4 -> {
                 Archive.writeAddFilterLz4(archive)

@@ -55,7 +55,6 @@ internal class CompressActions(
     val addFolder: () -> Unit,
     val remove: (Source) -> Unit,
     val chooseFolder: () -> Unit,
-    val saveAsDefault: () -> Unit,
     val resetOptions: () -> Unit,
     val start: () -> Unit,
     val close: () -> Unit,
@@ -255,17 +254,7 @@ private fun Advanced(draft: Draft, processors: Int, actions: CompressActions) {
     SwitchRow(stringResource(R.string.verify), draft.verify, stringResource(R.string.verify_help)) { checked ->
         actions.edit { it.copy(verify = checked) }
     }
-    var saved by remember(draft.format, draft.currentOptions) { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(
-            {
-                actions.saveAsDefault()
-                saved = true
-            },
-            enabled = !saved,
-        ) { Text(stringResource(if (saved) R.string.saved_as_default else R.string.save_as_default)) }
-        TextButton(actions.resetOptions) { Text(stringResource(R.string.reset)) }
-    }
+    TextButton(actions.resetOptions) { Text(stringResource(R.string.reset)) }
 }
 
 /** The largest size fits on memory cards and drives with the FAT32 file system. */

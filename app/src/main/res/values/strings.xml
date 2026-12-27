@@ -132,8 +132,6 @@
     <string name="advanced_hide">Hide more options</string>
     <string name="verify">Check the archive afterwards</string>
     <string name="verify_help">Compares everything in the archive with the original files. Takes extra time.</string>
-    <string name="save_as_default">Save as default</string>
-    <string name="saved_as_default">Saved</string>
     <string name="reset">Reset</string>
     <string name="memory">Needs about %1$s of memory to compress and %2$s to extract.</string>
     <string name="memory_tight">Needs about %1$s of memory, which is a lot for this phone. Android may stop Morsa or close other apps.</string>
@@ -159,10 +157,12 @@
     <string name="setting_picker_help">Folders always use the Android file picker.</string>
     <string name="setting_folder">Save new files to</string>
     <string name="setting_folder_reset">Use Download/Morsa</string>
-    <string name="setting_defaults">Saved options</string>
-    <string name="setting_defaults_none">None yet. Choose “Save as default” while creating an archive to keep its options for that format. Passwords are never saved.</string>
-    <string name="reset_all">Reset all</string>
-    <string name="reset_all_question">Reset the saved options of every format?</string>
+    <string name="last_used">Last used options</string>
+    <string name="last_used_help">Each new archive starts with what you used last. Passwords, names, split sizes and ZipCrypto are never kept.</string>
+    <string name="profile_single_file">Single file</string>
+    <string name="profile_group">Folders and multiple files</string>
+    <string name="last_used_none">Nothing yet. Starts with 7z.</string>
+    <string name="last_used_level">%1$s, level %2$d</string>
     <string name="parts_title">More parts needed</string>
     <string name="parts_message">This archive is split into several files. Morsa can only read the files you choose, so choose all of its parts together.</string>
     <string name="parts_missing">Still missing:</string>

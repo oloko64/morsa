@@ -5,6 +5,7 @@ import io.github.oloko64.morsa.engine.Lz4BlockSize
 import io.github.oloko64.morsa.engine.MIB
 import io.github.oloko64.morsa.engine.SevenZipMethod
 import io.github.oloko64.morsa.engine.SevenZipOptions
+import io.github.oloko64.morsa.engine.SingleFileOptions
 import io.github.oloko64.morsa.engine.SolidMode
 import io.github.oloko64.morsa.engine.StreamCompression
 import io.github.oloko64.morsa.engine.TarOptions
@@ -31,7 +32,7 @@ class CompressRulesTest {
         Choices.solids.forEach { assertKept(ArchiveFormat.SEVEN_ZIP, sevenZip.copy(solid = it, threads = 4, encryptHeaders = false)) }
         assertKept(ArchiveFormat.SEVEN_ZIP, sevenZip.copy(method = SevenZipMethod.Ppmd(64 * MIB, 32)))
         Choices.zipMethods.forEach { assertKept(ArchiveFormat.ZIP, ZipOptions().withMethod(it)) }
-        ZipEncryption.entries.forEach { assertKept(ArchiveFormat.ZIP, ZipOptions(encryption = it)) }
+        (ZipEncryption.entries - ZipEncryption.ZIP_CRYPTO).forEach { assertKept(ArchiveFormat.ZIP, ZipOptions(encryption = it)) }
         assertKept(ArchiveFormat.ZIP, ZipOptions(ZipMethod.Deflate64(257), 9, 8))
         assertKept(ArchiveFormat.TAR_XZ, TarOptions(StreamCompression.Xz(9, 4)))
         assertKept(ArchiveFormat.TAR_ZST, TarOptions(StreamCompression.Zstd(19, Choices.LONG_WINDOW_LOG, 2)))
@@ -48,6 +49,24 @@ class CompressRulesTest {
         )
         ArchiveFormat.entries.forEach { format ->
             broken.forEach { assertEquals("$format \"$it\"", format.initial, OptionsCodec.decode(format, it)) }
+        }
+    }
+
+    @Test
+    fun zipCryptoIsNotKept() {
+        val stored = OptionsCodec.encode(ZipOptions(level = 9, encryption = ZipEncryption.ZIP_CRYPTO))
+        assertEquals(ZipOptions(level = 9), OptionsCodec.decode(ArchiveFormat.ZIP, stored))
+    }
+
+    @Test
+    fun formatsForOneFileBecomeTheMatchingTar() {
+        val stream = StreamCompression.Zstd(9, Choices.LONG_WINDOW_LOG, 4)
+        val group = Preset(ArchiveFormat.ZST, mapOf(ArchiveFormat.ZST to SingleFileOptions(stream))).forGroup()
+        assertEquals(ArchiveFormat.TAR_ZST, group.format)
+        assertEquals(TarOptions(stream), group.options[ArchiveFormat.TAR_ZST])
+        ArchiveFormat.entries.forEach { format ->
+            val changed = Preset(format).forGroup().format
+            assertEquals(if (format.isSingleFile) "tar.${format.extension}" else format.extension, changed.extension)
         }
     }
 
@@ -69,6 +88,23 @@ class CompressRulesTest {
         assertTrue(MemoryEstimate.toExtract(SevenZipOptions()) in 16 * MIB..20 * MIB)
     }
 
+    /** Peak memory in MB of the zstd and xz tools, measured on a PC with 440 MB of mixed data. */
+    @Test
+    fun memoryEstimatesMatchMeasurements() {
+        val long = Choices.LONG_WINDOW_LOG
+        val measured = mapOf(
+            StreamCompression.Zstd(3, null, 1) to 51, StreamCompression.Zstd(3, null, 4) to 109, StreamCompression.Zstd(3, null, 8) to 175,
+            StreamCompression.Zstd(7, null, 2) to 84, StreamCompression.Zstd(9, null, 8) to 387, StreamCompression.Zstd(12, null, 2) to 201,
+            StreamCompression.Zstd(12, null, 8) to 624, StreamCompression.Zstd(15, null, 4) to 447, StreamCompression.Zstd(17, null, 4) to 558,
+            StreamCompression.Zstd(19, null, 2) to 397, StreamCompression.Zstd(19, null, 8) to 1255, StreamCompression.Zstd(15, long, 4) to 633,
+            StreamCompression.Zstd(19, long, 4) to 1100, StreamCompression.Xz(3, 8) to 477, StreamCompression.Xz(6, 8) to 1167,
+        )
+        measured.forEach { (stream, mib) ->
+            val estimate = MemoryEstimate.toCreate(TarOptions(stream)) / MIB
+            assertTrue("$stream: $estimate instead of $mib", estimate in mib * 9 / 10..mib * 5 / 4)
+        }
+    }
+
     @Test
     fun automaticThreadsFitInMemory() {
         ArchiveFormat.entries.forEach { format ->
@@ -81,6 +117,14 @@ class CompressRulesTest {
         val small = MemoryEstimate.withThreads(SevenZipOptions(), 300 * MIB, 8) as SevenZipOptions
         assertEquals(1, small.threads)
         assertEquals(3, (MemoryEstimate.withThreads(SevenZipOptions(threads = 3), 300 * MIB, 8) as SevenZipOptions).threads)
+        fun threads(format: ArchiveFormat, level: Int, budget: Long) =
+            MemoryEstimate.withThreads(format.initial.withLevel(level), budget * MIB, 8).stream.let {
+                if (it is StreamCompression.Zstd) it.threads else (it as StreamCompression.Xz).threads
+            }
+        assertEquals(8, threads(ArchiveFormat.ZST, 3, 2048))
+        assertEquals(6, threads(ArchiveFormat.TAR_ZST, 19, 2048))
+        assertEquals(1, threads(ArchiveFormat.TAR_ZST, 19, 400))
+        assertEquals(7, threads(ArchiveFormat.TAR_XZ, 6, 2048))
         val huge = SevenZipOptions(SevenZipMethod.Lzma2(256 * MIB), solid = SolidMode.Off)
         assertEquals(MemoryVerdict.TOO_MUCH, MemoryEstimate.verdict(huge, 1024 * MIB, 8))
         assertEquals(MemoryVerdict.FINE, MemoryEstimate.verdict(SevenZipOptions(), 2048 * MIB, 8))

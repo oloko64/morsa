@@ -49,6 +49,7 @@ class OfferedOptionsTest {
             add(ArchiveFormat.SEVEN_ZIP to sevenZip.copy(threads = it))
             add(ArchiveFormat.TAR_XZ to TarOptions(StreamCompression.Xz(3, it)))
             add(ArchiveFormat.ZST to SingleFileOptions(StreamCompression.Zstd(3, Choices.LONG_WINDOW_LOG, it)))
+            add(ArchiveFormat.TAR_ZST to TarOptions(StreamCompression.Zstd(3, threads = it)))
         }
         Lz4BlockSize.entries.forEach { add(ArchiveFormat.TAR_LZ4 to TarOptions(StreamCompression.Lz4(1, it, false, true))) }
     }

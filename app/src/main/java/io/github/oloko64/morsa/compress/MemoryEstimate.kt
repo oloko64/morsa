@@ -35,8 +35,8 @@ internal object MemoryEstimate {
     }
 
     /**
-     * Replaces automatic threads with the highest number that uses at most half of [budget]. 7-Zip would otherwise use
-     * every processor, which takes several gigabytes with a large dictionary.
+     * Replaces automatic threads with the highest number that uses at most half of [budget]. Using every
+     * processor can take several gigabytes with a large dictionary or a high level.
      */
     fun withThreads(options: CreateOptions, budget: Long, processors: Int): CreateOptions {
         fun fit(copy: (Int) -> CreateOptions): CreateOptions =
@@ -44,7 +44,11 @@ internal object MemoryEstimate {
         return when (options) {
             is SevenZipOptions -> if (options.threads == null) fit { options.copy(threads = it) } else options
             is ZipOptions -> if (options.threads == null) fit { options.copy(threads = it) } else options
-            else -> options
+            else -> when (val stream = options.stream) {
+                is StreamCompression.Xz -> if (stream.threads == null) fit { options.withStream(stream.copy(threads = it)) } else options
+                is StreamCompression.Zstd -> if (stream.threads == null) fit { options.withStream(stream.copy(threads = it)) } else options
+                else -> options
+            }
         }
     }
 
@@ -122,22 +126,37 @@ internal object MemoryEstimate {
         is StreamCompression.Gzip -> MIB
         is StreamCompression.Bzip2 -> 8 * MIB
         is StreamCompression.Xz -> {
-            val blocks = if (stream.threads > 1) xzDictionaryMib[stream.level] * 6 * MIB else 0
-            stream.threads * (xzMib[stream.level] * MIB + blocks)
+            val threads = stream.threads ?: 1
+            val blocks = if (threads > 1) xzDictionaryMib[stream.level] * 6 * MIB else 0
+            threads * (xzMib[stream.level] * MIB + blocks)
         }
-        is StreamCompression.Zstd -> {
-            val worker = when {
-                stream.level <= 2 -> 2
-                stream.level <= 4 -> 6
-                stream.level <= 8 -> 24
-                stream.level <= 12 -> 40
-                stream.level <= 15 -> 60
-                else -> 100
-            } * MIB
-            val window = stream.longDistanceWindowLog?.let { 1L shl it } ?: (8 * MIB)
-            stream.threads * worker + window * (if (stream.threads > 1) 2 * stream.threads else 1)
-        }
+        is StreamCompression.Zstd -> zstd(stream.level, stream.threads ?: 1, stream.longDistanceWindowLog)
         is StreamCompression.Lz4 -> 16 * MIB
         StreamCompression.None, null -> MIB
+    }
+
+    /** Fitted to measurements of zstd with 1 to 8 threads. Threads work on sections, which grow with the level. */
+    private fun zstd(level: Int, threads: Int, longWindowLog: Int?): Long {
+        val worker = when {
+            level <= 2 -> 10
+            level <= 4 -> 18
+            level <= 8 -> 26
+            level <= 9 -> 42
+            level <= 12 -> 72
+            level <= 15 -> 100
+            level <= 17 -> 125
+            else -> 145
+        }
+        val shared = when {
+            level <= 8 -> 40
+            level <= 17 -> 64
+            else -> 112
+        }
+        val longWorker = when {
+            longWindowLog == null || level <= 9 -> 0
+            level <= 15 -> 16
+            else -> 72
+        }
+        return (threads * (worker + longWorker) + shared) * MIB + (longWindowLog?.let { 1L shl it } ?: 0)
     }
 }

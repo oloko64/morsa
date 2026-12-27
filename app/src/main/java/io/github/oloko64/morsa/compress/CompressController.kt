@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 /** Owns the archive being created, independently of any screen. All work runs one task at a time in the background. */
 internal class CompressController(private val context: Context, private val settings: SettingsRepository) : Job {
@@ -80,7 +81,7 @@ internal class CompressController(private val context: Context, private val sett
             try {
                 files.distinct().forEach { added += collector.file(nextSource++, it) }
                 folder?.let { added += collector.folder(nextSource++, it) }
-                mutableState.value = CompressState.Editing((draft ?: newDraft()).withSources(draft?.sources.orEmpty() + added))
+                mutableState.value = CompressState.Editing(draft?.withSources(draft.sources + added) ?: newDraft(added))
             } catch (e: Exception) {
                 added.forEach(Source::release)
                 mutableState.value = when {
@@ -92,12 +93,14 @@ internal class CompressController(private val context: Context, private val sett
         }
     }
 
-    private suspend fun newDraft(): Draft {
+    private suspend fun newDraft(sources: List<Source>): Draft {
         val saved = settings.settings.first()
+        val preset = saved.lastUsed.getValue(profileOf(sources))
         return Draft(
-            sources = emptyList(),
-            format = saved.format,
-            options = ArchiveFormat.entries.associateWith(saved::optionsFor),
+            sources = sources,
+            format = preset.format,
+            options = preset.options,
+            lastUsed = saved.lastUsed,
             customName = null,
             folder = saved.folder,
             folderLabel = destinationFor(context, saved.folder).label,
@@ -105,11 +108,6 @@ internal class CompressController(private val context: Context, private val sett
             verify = saved.verify,
             memoryBudget = MemoryEstimate.budget(context),
         )
-    }
-
-    private fun Draft.withSources(sources: List<Source>): Draft {
-        val updated = copy(sources = sources)
-        return if (updated.isAvailable(format)) updated else updated.copy(format = ArchiveFormat.SEVEN_ZIP)
     }
 
     fun edit(change: (Draft) -> Draft) {
@@ -129,15 +127,15 @@ internal class CompressController(private val context: Context, private val sett
         }
     }
 
-    fun saveAsDefault() {
-        val draft = (state.value as? CompressState.Editing)?.draft ?: return
-        scope.launch { settings.saveOptions(draft.format, draft.currentOptions) }
-    }
+    fun resetOptions() = edit { it.copy(options = it.options + (it.format to it.format.initial)) }
 
-    fun resetOptions() {
-        val format = (state.value as? CompressState.Editing)?.draft?.format ?: return
-        edit { it.copy(options = it.options + (format to format.initial)) }
-        scope.launch { settings.resetOptions(format) }
+    private suspend fun remember(draft: Draft) {
+        try {
+            settings.remember(draft.profile, draft.format, draft.currentOptions)
+        } catch (e: IOException) {
+            // The archive is complete, so this must not make the job fail.
+            Log.w("Morsa", "Could not save the last used options", e)
+        }
     }
 
     fun backToOptions() {
@@ -181,7 +179,7 @@ internal class CompressController(private val context: Context, private val sett
 
     private fun fileName(draft: Draft) = "${baseName(draft)}.${draft.format.extension}"
 
-    private fun run(draft: Draft) {
+    private suspend fun run(draft: Draft) {
         val wakeLock = context.getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Morsa:compress")
         wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
@@ -189,6 +187,7 @@ internal class CompressController(private val context: Context, private val sett
         try {
             output = ArchiveOutput.open(context, draft.folder, baseName(draft), draft.format.extension, draft.splitBytes?.let { VolumeNames::nameOf })
             val result = create(draft, output)
+            remember(draft)
             draft.sources.forEach(Source::release)
             mutableState.value = result
         } catch (e: Throwable) {
