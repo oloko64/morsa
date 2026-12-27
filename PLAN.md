@@ -1,0 +1,191 @@
+# Morsa: implementation plan
+
+An Android app that compresses and extracts as many archive formats as is practical, with detailed options for each format and sensible saved defaults.
+
+Status: planning. The name and icon are approved. No app code exists yet.
+
+## Name
+
+**Morsa** means both "walrus" and "vise" (the tool that squeezes things) in Portuguese. A quick search found no archive app with this name. No trademark check has been done.
+
+## Icon
+
+A walrus with a zipper down its forehead and the slider as its nose.
+
+![Icon preview](design/icon-preview.png)
+
+| File | Use |
+|---|---|
+| [design/icon.svg](design/icon.svg) | Composed icon |
+| [design/icon-foreground.svg](design/icon-foreground.svg) | Adaptive icon foreground |
+| [design/icon-background.svg](design/icon-background.svg) | Adaptive icon background |
+| [design/icon-monochrome.svg](design/icon-monochrome.svg) | Themed icon |
+
+The monochrome SVG uses masks, which Android vector drawables do not support. Its cut-outs must be converted to plain paths during project setup.
+
+## User experience
+
+Morsa does not include its own file browser. It uses the one built into Android, or another file app that the user has installed.
+
+### Choosing files
+
+| Entry point | Files | Folders |
+|---|---|---|
+| Android system picker (default) | Yes | Yes |
+| Another installed file app, through the Android app chooser | Yes, if that app supports it | No |
+| Share or "Open with" from any app | Yes | No, in most file apps |
+
+- The home screen has **Compress** and **Extract** buttons. Both open the preferred picker.
+- A setting selects the preferred picker: system picker, another app, or ask every time.
+- Folder selection always uses the system picker, because in practice other file apps do not provide folder access to apps.
+
+### Archive viewer
+
+The user can browse inside an archive and extract only selected items. This screen shows archive contents, not phone storage.
+
+### Storage
+
+- The app does not request the "All files access" permission.
+- Android 11 and later [block granting access to the whole Download folder or the storage root](https://developer.android.com/training/data-storage/shared/documents-files). Subfolders and individual files inside Download still work.
+- Output goes to `Download/Morsa/` by default. The user can change it for each job or save another default.
+
+## Formats
+
+| Operation | Formats |
+|---|---|
+| Create | 7z, zip, tar, tar.gz, tar.xz, tar.zst, tar.bz2, tar.lz4, and single-file .zst, .gz and .xz |
+| Extract | All of the above, plus rar, rar5, iso, cab, lha, cpio, xar, ar/deb and rpm |
+
+Out of scope: creating RAR archives (proprietary format) and rare formats such as ACE.
+
+## Compression options
+
+The Compress screen shows the format, a level preset and the password field. An **Advanced** section holds everything else. Only options valid for the selected format and method are shown.
+
+| Format | Options | Initial default |
+|---|---|---|
+| 7z | Method (LZMA2, LZMA, PPMd, BZip2, Deflate, Store), level, dictionary size, word size, solid block size, threads. PPMd shows memory and order instead of dictionary and word size | LZMA2, level 5, 16 MB dictionary, solid |
+| zip | Method (Deflate, Deflate64, BZip2, LZMA, PPMd, Store), level, word size or dictionary size where the method uses it, threads where supported | Deflate, level 5 |
+| tar.xz, .xz | Level, threads | Level 6 |
+| tar.zst, .zst | Level, long-distance matching, threads | Level 3 |
+| tar.gz, .gz | Level | Level 6 |
+| tar.bz2 | Level | Level 9 |
+| tar.lz4 | Level, block size, checksums | Level 1 |
+| tar | None | None |
+
+- The initial defaults are starting points, to be adjusted after measurements on a real phone.
+- The screen shows estimated memory use for the chosen settings and warns or blocks when the phone cannot handle them.
+- The zip screen warns that methods other than Deflate and Store do not open in some apps.
+
+## Encryption
+
+| Format | Options | Default when a password is set |
+|---|---|---|
+| 7z | AES-256, optional header encryption | Header encryption on |
+| zip | AES-256, AES-192, AES-128, ZipCrypto | AES-256 |
+| tar and single-file formats | Not available, because these formats have no encryption | Suggest 7z |
+
+- Header encryption hides file names as well as contents. Without it, anyone can list the names in a 7z archive.
+- zip cannot hide file names. The app says so when the user sets a zip password.
+- ZipCrypto is weak. It is offered only for compatibility and carries a warning.
+- Encrypted 7z, zip and RAR archives can be extracted, including those with encrypted headers.
+
+## Saved defaults
+
+- Each format keeps its own saved options, and the app also saves the default format.
+- Changes on the Compress screen apply to that job only. **Save as default** stores them for that format.
+- **Reset** restores the initial defaults for one format or for all formats.
+- Encryption preferences, such as method and header encryption, are saved. Passwords are never saved.
+- Settings are stored with Jetpack DataStore.
+
+## Technology
+
+| Area | Choice |
+|---|---|
+| Language and UI | Kotlin, Jetpack Compose, Material 3 |
+| Minimum version | Android 10 (API 29) |
+| Engine for 7z, zip and RAR | Official [7-Zip](https://github.com/ip7z/7zip) source, 26.06, built with the NDK and called through a small JNI layer |
+| Engine for all other formats | [libarchive-android](https://github.com/zhanghai/libarchive-android) 1.1.7, Apache-2.0 |
+| Long jobs | Foreground service with progress and cancel |
+
+### Why two engines
+
+The source code of each candidate was checked against the required 7z options:
+
+| Engine | 7z method choice | 7z dictionary size | 7z encryption and encrypted headers |
+|---|---|---|---|
+| libarchive | Yes | No | No |
+| 7-Zip-JBinding-4Android | No | No | Yes |
+| Official 7-Zip | Yes | Yes | Yes |
+
+Only the official 7-Zip source covers all of them. It has no zstd encoder, so libarchive is still needed for zstd, and it also covers lz4 and the less common formats.
+
+7-Zip is licensed under the LGPL, and its RAR code carries the additional unRAR restriction. The app must include the license notices and follow the LGPL terms if it is distributed.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| The official 7-Zip source may need changes to build for Android (not yet tested) | Build it first, in step 1, before any UI work. If it fails, 7-Zip-JBinding-4Android is the fallback, without method or dictionary choice |
+| The JNI layer is custom native code and can crash the app | Keep it small, and test it with damaged archives |
+| Large dictionaries exhaust memory | Estimate memory before starting, and limit choices to what the phone can handle |
+| Too many options confuse casual users | Keep them in the Advanced section, with working defaults |
+| A forgotten password makes an archive unrecoverable | Ask for the password twice, with a show button |
+| Malicious archives write outside the destination | Reject absolute paths, `../` paths and unsafe symlinks |
+| Decompression bombs fill the storage | Stop when the extracted size or ratio becomes suspicious, and check free space |
+| Some apps share streams that are not seekable, which 7z needs | Copy the input to cache first |
+| A cancelled or failed job leaves partial files | Delete partial output when a job stops |
+| Native libraries are incompatible with 16 KB memory pages | Check the alignment of every bundled `.so` file in step 1 |
+
+## Steps
+
+### 1. Project setup and engines
+
+- Create the project and add the launcher icon.
+- Build 7-Zip with the NDK and write the JNI layer.
+- Add libarchive-android.
+- Test creating and extracting every format in the table, including every 7z method and 7z with encrypted headers.
+
+Done when the app installs, each format has a recorded pass or fail, and a 7z archive with LZMA2 and encrypted headers opens in desktop 7-Zip.
+
+### 2. Extract
+
+- Accept archives through the system picker, another file app, share and "Open with".
+- Ask for a password when the archive needs one.
+- Run the job in the foreground service with progress and cancel.
+- Apply the path and size protections.
+
+Done when plain and encrypted archives extract to the default or chosen folder, and malicious test archives are rejected.
+
+### 3. Compress
+
+- Accept files from every entry point and folders from the system picker.
+- Build the Compress screen with the Advanced and encryption options for every format.
+- Add memory estimates and limits.
+
+Done when archives created with each method and encryption option open correctly in desktop tools.
+
+### 4. Saved defaults and settings
+
+- Save and reset defaults for each format.
+- Add settings for the preferred picker, default format and output folder.
+
+Done when saved defaults survive an app restart, reset works, and no password is written to storage.
+
+### 5. Archive viewer
+
+- List and navigate archive contents without extracting everything.
+- Extract selected files and folders.
+
+Done when a partial extraction writes only the selected items.
+
+### 6. Split archives and languages
+
+- Create and extract split archives where the engine allows it.
+- Provide Portuguese and English text.
+
+Done when split archives work for the supported formats and all text exists in both languages.
+
+## Development environment
+
+The Android SDK, NDK, Android Studio and `adb` are installed. Development starts on the emulator, because no phone was connected over `adb` at planning time.
