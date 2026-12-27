@@ -4,13 +4,11 @@ import android.os.Build
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.uiautomator.By
 import io.github.oloko64.morsa.settings.Colors
-import io.github.oloko64.morsa.settings.Theme
 import io.github.oloko64.morsa.ui.scheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Test
 
 class ColorsFlowTest : FlowTest() {
@@ -18,21 +16,19 @@ class ColorsFlowTest : FlowTest() {
 
     private val savedBefore = saved()
 
-    @Before
-    fun useDarkTheme() = runBlocking { settings.setTheme(Theme.DARK) }
-
     @After
-    fun restore() = runBlocking {
-        settings.setTheme(savedBefore.theme)
-        settings.setColors(savedBefore.colors)
-    }
+    fun restore() = runBlocking { settings.setColors(savedBefore.colors) }
 
     private fun background(): Int {
         val screen = instrumentation.uiAutomation.takeScreenshot()
         return screen.getPixel(4, screen.height / 2)
     }
 
-    private fun waitFor(colors: Colors) = waitUntil { background() == colors.scheme(dark = true).surfaceContainer.toArgb() }
+    /** Works in both themes, because changing the theme restarts the screen, which can lose a tap. */
+    private fun waitFor(colors: Colors) {
+        val expected = listOf(true, false).map { colors.scheme(it).surfaceContainer.toArgb() }
+        waitUntil { background() in expected }
+    }
 
     @Test
     fun changesTheColorsOfTheAppRightAway() {
@@ -53,12 +49,13 @@ class ColorsFlowTest : FlowTest() {
 
         device.pressBack()
         find(R.string.home_extract)
-        assertEquals(Colors.BLUE_YELLOW.scheme(dark = true).surfaceContainer.toArgb(), background())
+        waitFor(Colors.BLUE_YELLOW)
     }
 
     @Test
     fun offersTheWallpaperOnlyWhereTheSystemSupportsIt() {
         runBlocking { settings.setColors(Colors.TEAL) }
+        waitFor(Colors.TEAL)
         find(R.string.settings).click()
         scrollTo(R.string.setting_colors).click()
         scrollTo(R.string.colors_morsa)
