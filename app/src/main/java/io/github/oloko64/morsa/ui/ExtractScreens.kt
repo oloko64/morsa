@@ -199,9 +199,11 @@ internal fun FinishedScreen(state: ExtractState.Finished, onOpenFolder: () -> Un
         Supporting(state.name)
     } else {
         val files = pluralStringResource(R.plurals.file_count, state.files, state.files)
-        Title(stringResource(R.string.finished_title))
+        val isComplete = !state.isDamaged && state.skipped.isEmpty()
+        Title(stringResource(if (isComplete) R.string.finished_title else R.string.finished_partly))
         Text(stringResource(R.string.finished_message, files, state.location))
     }
+    if (state.isDamaged) Warning(stringResource(R.string.warning_damaged))
     if (state.skipped.isNotEmpty()) SkippedList(state.skipped)
     Actions {
         TextButton(onClose) { Text(stringResource(R.string.done)) }

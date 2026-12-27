@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cerrno>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -231,11 +232,15 @@ Z7_COM7F_IMF(CFdInStream::Seek(Int64 offset, UInt32 origin, UInt64 *newPosition)
 Z7_CLASS_IMP_COM_1(CFdSequentialInStream, ISequentialInStream)
   int fd_ = -1;
   Outcome *outcome_ = nullptr;
+  UInt64 remaining_ = 0;
+  std::function<void()> onChanged_;
 
  public:
-  void Init(int fd, Outcome *outcome) {
+  void Init(int fd, UInt64 size, Outcome *outcome, std::function<void()> onChanged) {
     fd_ = fd;
+    remaining_ = size;
     outcome_ = outcome;
+    onChanged_ = std::move(onChanged);
   }
   ~CFdSequentialInStream() {
     if (fd_ >= 0) close(fd_);
@@ -251,6 +256,11 @@ Z7_COM7F_IMF(CFdSequentialInStream::Read(void *data, UInt32 size, UInt32 *proces
     outcome_->Fail(kIoError);
     return E_FAIL;
   }
+  if (static_cast<UInt64>(count) > remaining_ || (count == 0 && size != 0 && remaining_ != 0)) {
+    onChanged_();
+    return E_ABORT;
+  }
+  remaining_ -= static_cast<UInt64>(count);
   if (processed) *processed = static_cast<UInt32>(count);
   return S_OK;
 }
@@ -473,6 +483,7 @@ class CUpdateCallback Z7_final : public IArchiveUpdateCallback, public ICryptoGe
   std::vector<SourceItem> items;
   jobject callback = nullptr;
   jmethodID openMethod = nullptr;
+  jmethodID changedMethod = nullptr;
   std::unique_ptr<ProgressSink> progress;
 };
 
@@ -532,7 +543,14 @@ Z7_COM7F_IMF(CUpdateCallback::GetStream(UInt32 index, ISequentialInStream **inSt
   }
   auto *spec = new CFdSequentialInStream;
   CMyComPtr<ISequentialInStream> stream = spec;
-  spec->Init(fd, &outcome);
+  spec->Init(fd, items[index].size, &outcome, [this, index] {
+    JNIEnv *env = Env();
+    if (env) {
+      env->CallVoidMethod(callback, changedMethod, static_cast<jint>(index));
+      outcome.CaptureException(env);
+    }
+    outcome.Fail(kFailed);
+  });
   *inStream = stream.Detach();
   return S_OK;
 }
@@ -713,6 +731,14 @@ NATIVE(void, close)(JNIEnv *, jobject, jlong handle) {
   delete archive;
 }
 
+// True when 7-Zip could open the archive but found it incomplete or damaged.
+NATIVE(jboolean, isDamaged)(JNIEnv *, jobject, jlong handle) {
+  CPropVariant flags;
+  IInArchive *archive = reinterpret_cast<OpenArchive *>(handle)->handler;
+  if (archive->GetArchiveProperty(kpidErrorFlags, &flags) != S_OK || flags.vt != VT_UI4) return JNI_FALSE;
+  return flags.ulVal != 0;
+}
+
 NATIVE(jint, count)(JNIEnv *, jobject, jlong handle) {
   UInt32 count = 0;
   reinterpret_cast<OpenArchive *>(handle)->handler->GetNumberOfItems(&count);
@@ -802,6 +828,7 @@ NATIVE(jint, create)
   jclass type = env->GetObjectClass(callback);
   spec->callback = callbackRef.get();
   spec->openMethod = env->GetMethodID(type, "openInput", "(I)I");
+  spec->changedMethod = env->GetMethodID(type, "onSourceChanged", "(I)V");
   jmethodID progressMethod = env->GetMethodID(type, "onProgress", "(JJ)Z");
   if (env->ExceptionCheck()) return kFailed;
   spec->progress = std::make_unique<ProgressSink>(callbackRef.get(), progressMethod, spec->outcome);

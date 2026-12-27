@@ -2,7 +2,7 @@
 
 An Android app that compresses and extracts as many archive formats as is practical, with detailed options for each format and sensible saved defaults.
 
-Status: step 1 is complete. Step 2 is written and in testing. The name and icon are approved.
+Status: steps 1 and 2 are complete. Step 3 is next. The name and icon are approved.
 
 ## Name
 
@@ -124,11 +124,59 @@ Only the official 7-Zip source covers all of them. It has no zstd encoder, so li
 
 7-Zip is licensed under the LGPL, and its RAR code carries the additional unRAR restriction. The app must include the license notices and follow the LGPL terms if it is distributed.
 
+## Data safety
+
+Morsa handles important files, so damaged or incomplete data must never look like a success.
+
+### Rules
+
+- The app never deletes or changes the original files.
+- Damaged content, a wrong checksum, a truncated archive or missing files are always reported as an error.
+- Creating an archive fails when a source file changes while it is being read, or when two files would have the same path.
+- After creating an archive, the app reads it back and compares the checksum of every file with the original. This is on by default. Until it finishes, the archive is not shown as complete.
+- An archive is written under a temporary name and renamed only when it is complete.
+
+The first three rules are enforced or tested in the engine now. The last two belong to step 3.
+
+Plain tar is an exception: the format has no checksum for file contents, so damage inside a file cannot be detected. The app recommends a compressed format or 7z instead.
+
+### Tests
+
+| Test | What it proves |
+|---|---|
+| Round trips | Every format, method, encryption mode and compression level returns identical bytes |
+| Boundary sizes | Files around the block and buffer sizes, including empty files, survive |
+| Large files | Files above 4 GiB survive in 7z, zip and tar.zst |
+| Names | Accents, emoji, long names and deep folders are kept exactly |
+| Many files and random trees | 2,000 files in one archive, and generated folder trees |
+| Damage | Hundreds of flipped bits, zeroed blocks and truncations per format are never reported as a success with wrong or missing content |
+| Changing sources | Files that grow or shrink during compression are rejected |
+| Desktop tools | 7-Zip, unzip, GNU tar, bsdtar, gzip, bzip2, xz, zstd and lz4 open the archives, and every checksum matches |
+
+Each later step adds tests for its own part, including the storage and sharing code. A bug that affects data gets a test before it is fixed.
+
+## Continuous integration and releases
+
+GitHub Actions runs on every push to every branch, including main, and on pull requests from forks:
+
+1. Unit tests, lint, and debug and release builds.
+2. All device tests on emulators with Android 10, Android 16, and Android 16 with 16 KB memory pages.
+3. The desktop tool checks on the archives those tests create.
+
+Every push or merge to main then publishes a release, but only when all checks pass:
+
+- The version is `0.1.N`, where N is the number of the CI run. It always increases, but numbers can be skipped because runs on other branches also count.
+- The job builds and verifies a signed APK, creates the tag `v0.1.N`, and publishes a GitHub release with the APK and its SHA-256 checksum.
+
+Releases are signed with one permanent key, stored in the repository secrets. `scripts/setup-signing.sh` creates it once. Without that key, Android refuses to update installed copies, so the key and its password need a backup outside GitHub.
+
 ## Risks
 
 | Risk | Mitigation |
 |---|---|
 | The JNI layer is custom native code and can crash the app | Keep it small, and test it with damaged archives |
+| The bundled libarchive misses some damage | The engine verifies gzip checksums itself and always reads compressed archives to the end. The damage tests run on every change |
+| The signing key is lost | Keep a backup outside GitHub |
 | Large dictionaries exhaust memory | Estimate memory before starting, and limit choices to what the phone can handle |
 | Too many options confuse casual users | Keep them in the Advanced section, with working defaults |
 | A forgotten password makes an archive unrecoverable | Ask for the password twice, with a show button |
@@ -158,7 +206,7 @@ Results on the Android 16 x86_64 emulator and on a Galaxy S20+ (Android 13, arm6
 - Unsafe paths, links, size limits, cancellation and damaged files are covered by tests.
 - Neither device uses 16 KB memory pages. The libraries are aligned for them, but have not run on such a device.
 
-### 2. Extract
+### 2. Extract (done)
 
 - Accept archives through the system picker, another file app, share and "Open with".
 - Ask for a password when the archive needs one.
@@ -176,14 +224,23 @@ Decisions made while building it:
 - An archive with known sizes can never write more than it declares. When the sizes are unknown, the job stops above 1 GiB or 200 times the archive size, whichever is larger, and the user can choose to continue. 100 MB always stays free.
 - Links are not extracted, because shared storage does not support them.
 - The job continues without notification permission, but shows no progress notification.
+- When the archive itself is incomplete, the result says "Partly extracted" and warns that files may be missing.
+
+Results:
+
+- Screen tests open archives as another app would, go through the real screens and check the extracted files. They cover sharing, passwords, name conflicts, working in the background, cancelling, unsafe and incomplete archives, and opening the result in the system file app.
+- On the Android 16 emulator all of them pass, including choosing an archive and a folder in the system picker. The background and cancel test needs 4 GB of free space and is skipped there.
+- On the Galaxy S20+ (Android 13), the background and cancel test passed before the data safety work was merged. The screen tests have not been repeated there since. All 252 engine tests pass there on the merged code.
+- The picker test needs Android 11 or later, so picking on Android 10 is not tested.
 
 ### 3. Compress
 
 - Accept files from every entry point and folders from the system picker.
 - Build the Compress screen with the Advanced and encryption options for every format.
 - Add memory estimates and limits.
+- Write to a temporary name, and verify the archive against the originals before showing it as complete.
 
-Done when archives created with each method and encryption option open correctly in desktop tools.
+Done when archives created with each method and encryption option open correctly in desktop tools, and a deliberately damaged result is caught by the verification.
 
 ### 4. Saved defaults and settings
 

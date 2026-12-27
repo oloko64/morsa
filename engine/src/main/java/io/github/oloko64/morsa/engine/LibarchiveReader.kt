@@ -5,6 +5,7 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import me.zhanghai.android.libarchive.Archive
+import java.io.IOException
 import java.nio.ByteBuffer
 import me.zhanghai.android.libarchive.ArchiveEntry as NativeEntry
 import me.zhanghai.android.libarchive.ArchiveException as NativeException
@@ -21,7 +22,7 @@ internal class LibarchiveReader private constructor(
         private set
 
     override val entries: List<ArchiveEntry> = mutableListOf<ArchiveEntry>().also { found ->
-        scan(openProgress) { _, entry -> found.add(entry) }
+        scan(openProgress) { _, entry, _ -> found.add(entry) }
     }
 
     override fun extract(
@@ -36,7 +37,7 @@ internal class LibarchiveReader private constructor(
         val buffer = ByteBuffer.allocateDirect(BUFFER_SIZE)
         var extracted = 0
         var written = 0L
-        scan(progress) { archive, entry ->
+        scan(progress) { archive, entry, input ->
             val path = plan.paths[entry.index]
             if (path != null && entry.isDirectory) {
                 sink.createDirectory(path)
@@ -45,7 +46,7 @@ internal class LibarchiveReader private constructor(
                     var success = false
                     try {
                         output.use {
-                            written = copy(archive, it, buffer, written, maxBytes)
+                            if (entry.size != 0L) written = copy(archive, input, it, buffer, written, maxBytes)
                         }
                         success = true
                         extracted++
@@ -54,13 +55,15 @@ internal class LibarchiveReader private constructor(
                     }
                 }
             }
-            entry.index < last
+            // Reading to the end lets the compression format verify its last checksum.
+            entry.index < last || last == entries.lastIndex
         }
         return ExtractReport(extracted, plan.failures)
     }
 
     private fun copy(
         archive: Long,
+        input: Input,
         output: ParcelFileDescriptor,
         buffer: ByteBuffer,
         alreadyWritten: Long,
@@ -70,6 +73,7 @@ internal class LibarchiveReader private constructor(
         while (true) {
             buffer.clear()
             Archive.readData(archive, buffer)
+            input.throwFailure()
             buffer.flip()
             if (!buffer.hasRemaining()) return written
             if (buffer.remaining() > maxBytes - written) throw ArchiveException.LimitExceeded()
@@ -78,17 +82,22 @@ internal class LibarchiveReader private constructor(
         }
     }
 
-    private fun scan(progress: ProgressListener, visit: (archive: Long, entry: ArchiveEntry) -> Boolean) {
+    private fun scan(progress: ProgressListener, visit: (archive: Long, entry: ArchiveEntry, input: Input) -> Boolean) {
         val archive = Archive.readNew()
         val input = Input(progress)
         try {
             Archive.setCharset(archive, UTF_8)
             Archive.readSupportFilterAll(archive)
-            Archive.readSupportFormatAll(archive)
-            Archive.readSupportFormatByCode(archive, Archive.FORMAT_RAW)
+            FORMATS.forEach { Archive.readSupportFormatByCode(archive, it) }
             Archive.readSetReadCallback<Any?>(archive) { _, _ -> input.read() }
-            Archive.readSetSkipCallback<Any?>(archive) { _, _, request -> input.skip(request) }
-            Archive.readSetSeekCallback<Any?>(archive) { _, _, offset, whence -> input.seek(offset, whence) }
+            if (!input.isGzip) {
+                Archive.readSetSkipCallback<Any?>(archive) { _, _, request -> input.skip(request) }
+                Archive.readSetSeekCallback<Any?>(archive) { _, _, offset, whence -> input.seek(offset, whence) }
+            }
+            // Without this, libarchive stops at the first empty tar block and ignores everything after it.
+            Archive.readSetFormatOption(
+                archive, "tar".encodeToByteArray(), "read_concatenated_archives".encodeToByteArray(), "1".encodeToByteArray(),
+            )
             // readOpen1 crashes when no callback data was set, even though the callbacks do not use it.
             Archive.readSetCallbackData<Any?>(archive, null)
             Archive.readOpen1(archive)
@@ -96,28 +105,67 @@ internal class LibarchiveReader private constructor(
             while (true) {
                 val native = Archive.readNextHeader(archive)
                 if (native == 0L) break
-                if (index == 0) checkFormat(archive)
-                if (!visit(archive, toEntry(archive, native, index++))) break
+                if (index == 0) checkFormat(archive, input)
+                if (!visit(archive, toEntry(archive, native, index++), input)) break
             }
-            if (index == 0) checkFormat(archive)
+            input.throwFailure()
+            if (index == 0) {
+                checkFormat(archive, input)
+                if (isEmptyStream(archive)) visit(archive, emptyFile(), input)
+            }
         } catch (e: NativeException) {
             throw input.failure ?: if (Archive.format(archive) == 0) ArchiveException.Unsupported() else ArchiveException.Corrupt(e)
         } catch (e: ErrnoException) {
             throw ArchiveException.Failed("Could not read or write a file", e)
         } finally {
             Archive.free(archive)
+            input.close()
         }
     }
 
-    private inner class Input(private val progress: ProgressListener) {
+    private inner class Input(private val progress: ProgressListener) : AutoCloseable {
         private val buffer = ByteBuffer.allocateDirect(BUFFER_SIZE)
         private var position = 0L
+        private val gzip = if (startsWithGzipMagic()) GzipDecoder(::readFile) else null
+        private val gzipOutput = if (gzip != null) ByteArray(BUFFER_SIZE) else ByteArray(0)
+        private val gzipBuffer = ByteBuffer.allocateDirect(gzipOutput.size)
+        val isGzip get() = gzip != null
 
         /** libarchive replaces exceptions from callbacks with its own, so the original is kept here. */
         var failure: ArchiveException? = null
             private set
 
         fun read(): ByteBuffer? {
+            if (gzip == null) return readFile()
+            val count = try {
+                gzip.read(gzipOutput)
+            } catch (e: NativeException) {
+                throw e
+            } catch (e: IOException) {
+                fail(ArchiveException.Corrupt(e))
+            }
+            if (count < 0) return null
+            gzipBuffer.clear()
+            gzipBuffer.put(gzipOutput, 0, count).flip()
+            return gzipBuffer
+        }
+
+        /** libarchive can treat a failed read as the end of the file, so its result alone is not enough. */
+        fun throwFailure() {
+            failure?.let { throw it }
+        }
+
+        override fun close() {
+            gzip?.close()
+        }
+
+        private fun startsWithGzipMagic(): Boolean {
+            val head = ByteArray(2)
+            return Os.pread(file.fileDescriptor, head, 0, 2, 0) == 2 &&
+                head[0] == 0x1F.toByte() && head[1] == 0x8B.toByte()
+        }
+
+        private fun readFile(): ByteBuffer? {
             if (!progress.onProgress(position, fileSize)) fail(ArchiveException.Cancelled())
             buffer.clear()
             val count = try {
@@ -153,24 +201,31 @@ internal class LibarchiveReader private constructor(
     }
 
     // The raw format accepts any file, so it only counts as an archive when a compression filter matched.
-    private fun checkFormat(archive: Long) {
+    private fun checkFormat(archive: Long, input: Input) {
         val format = Archive.format(archive)
         val base = format and Archive.FORMAT_BASE_MASK
-        val compressed = Archive.filterCode(archive, 0) != Archive.FILTER_NONE
-        if (base == Archive.FORMAT_EMPTY || base == Archive.FORMAT_MTREE || (isRaw(archive) && !compressed)) {
+        val compressed = input.isGzip || Archive.filterCode(archive, 0) != Archive.FILTER_NONE
+        if ((base == Archive.FORMAT_EMPTY && !compressed) || base == Archive.FORMAT_MTREE || (isRaw(archive) && !compressed)) {
             throw ArchiveException.Unsupported()
         }
         formatName = Archive.formatName(archive)?.decodeToString().orEmpty()
     }
+
+    private fun isEmptyStream(archive: Long) =
+        Archive.format(archive) and Archive.FORMAT_BASE_MASK == Archive.FORMAT_EMPTY
+
+    private fun emptyFile() = ArchiveEntry(0, contentName(), false, 0, null, isEncrypted = false, isLink = false)
+
+    private fun contentName() = displayName.substringBeforeLast('.').ifEmpty { displayName }
 
     private fun isRaw(archive: Long) =
         Archive.format(archive) and Archive.FORMAT_BASE_MASK == Archive.FORMAT_RAW
 
     private fun toEntry(archive: Long, native: Long, index: Int): ArchiveEntry {
         val path = if (isRaw(archive)) {
-            displayName.substringBeforeLast('.').ifEmpty { displayName }
+            contentName()
         } else {
-            NativeEntry.pathnameUtf8(native) ?: NativeEntry.pathname(native)?.decodeToString().orEmpty()
+            pathname(native)
         }
         return ArchiveEntry(
             index = index,
@@ -183,10 +238,33 @@ internal class LibarchiveReader private constructor(
         )
     }
 
+    // The UTF-8 getter normalizes accents, which can turn two different names into the same one.
+    private fun pathname(native: Long): String {
+        val bytes = NativeEntry.pathname(native)
+        return try {
+            bytes?.decodeToString(throwOnInvalidSequence = true)
+        } catch (_: CharacterCodingException) {
+            null
+        } ?: NativeEntry.pathnameUtf8(native) ?: bytes?.decodeToString().orEmpty()
+    }
+
     override fun close() = file.close()
 
     companion object {
         private const val BUFFER_SIZE = 256 * 1024
+
+        // mtree is left out because it claims plain text files. The formats that 7-Zip reads are left out so that
+        // a compressed zip file is extracted as that file instead of its content.
+        private val FORMATS = intArrayOf(
+            Archive.FORMAT_TAR,
+            Archive.FORMAT_CPIO,
+            Archive.FORMAT_AR,
+            Archive.FORMAT_CAB,
+            Archive.FORMAT_ISO9660,
+            Archive.FORMAT_LHA,
+            Archive.FORMAT_EMPTY,
+            Archive.FORMAT_RAW,
+        )
         internal val UTF_8 = "UTF-8".encodeToByteArray()
 
         fun open(file: ParcelFileDescriptor, displayName: String, progress: ProgressListener) =

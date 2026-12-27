@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Every push to main gets its own group, so no release is cancelled or skipped.
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Branches of this repository are already covered by the push event.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Unit tests, lint and builds
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+      - name: Check 16 KB page alignment
+        run: |
+          zipalign=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
+          "$zipalign" -c -P 16 4 app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: build-reports
+          path: "**/build/reports/"
+
+  device-tests:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    name: Device tests (API ${{ matrix.api-level }}, ${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api-level: 29
+            target: default
+          - api-level: 36
+            target: google_apis
+          - api-level: 36
+            target: google_apis_ps16k
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install desktop archive tools
+        run: sudo apt-get update && sudo apt-get install --yes 7zip libarchive-tools lz4 unzip zstd
+      - name: Build tests
+        run: ./gradlew assembleDebugAndroidTest
+      - name: Run tests on the emulator
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          disable-animations: true
+          script: ./gradlew connectedDebugAndroidTest
+      - name: Open the created archives with desktop tools
+        run: |
+          sums=$(find engine/build/outputs/connected_android_test_additional_output -name SHA256SUMS | head -1)
+          test -n "$sums"
+          scripts/verify-interop.sh "$(dirname "$sums")"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: device-test-reports-${{ matrix.api-level }}-${{ matrix.target }}
+          path: |
+            **/build/reports/androidTests/
+            **/build/outputs/androidTest-results/
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, device-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      MORSA_BUILD_NUMBER: ${{ github.run_number }}
+      TAG: v0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the signed APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MORSA_KEYSTORE_BASE64 }}
+          MORSA_KEYSTORE_PASSWORD: ${{ secrets.MORSA_KEYSTORE_PASSWORD }}
+          MORSA_KEYSTORE_FILE: ${{ runner.temp }}/morsa.jks
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$MORSA_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Signing secrets are missing. Run scripts/setup-signing.sh once."
+            exit 1
+          fi
+          base64 --decode <<<"$KEYSTORE_BASE64" >"$MORSA_KEYSTORE_FILE"
+          ./gradlew assembleRelease
+          rm "$MORSA_KEYSTORE_FILE"
+      - name: Verify the APK
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          mkdir dist
+          cp "$apk" "dist/morsa-$TAG.apk"
+          (cd dist && sha256sum "morsa-$TAG.apk" >"morsa-$TAG.apk.sha256")
+      - name: Create the tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Morsa $TAG" --generate-notes

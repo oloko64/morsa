@@ -41,7 +41,7 @@ internal class SevenZipReader private constructor(
     ): ExtractReport {
         check(!closed) { "Archive is closed" }
         val plan = ExtractPlan(entries, selection)
-        if (plan.paths.isEmpty()) return ExtractReport(0, plan.failures)
+        if (plan.paths.isEmpty()) return ExtractReport(0, plan.failures, SevenZipNative.isDamaged(handle))
         var extracted = 0
         var openIndex = -1
         var passwordConfirmed = false
@@ -75,7 +75,7 @@ internal class SevenZipReader private constructor(
         SevenZipNative.check(
             SevenZipNative.extract(handle, plan.paths.keys.toIntArray(), password, maxBytes, callback)
         )
-        return ExtractReport(extracted, plan.failures)
+        return ExtractReport(extracted, plan.failures, SevenZipNative.isDamaged(handle))
     }
 
     override fun close() {

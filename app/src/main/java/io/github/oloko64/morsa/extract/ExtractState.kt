@@ -32,6 +32,8 @@ internal sealed interface ExtractState {
         val location: String?,
         val viewIntent: Intent?,
         val skipped: List<Skipped>,
+        /** The archive is incomplete, so files may be missing without being listed in [skipped]. */
+        val isDamaged: Boolean,
     ) : ExtractState
 
     data class Failed(val name: String?, val problem: Problem) : ExtractState

@@ -10,6 +10,7 @@ import android.provider.DocumentsContract
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -34,14 +35,31 @@ class ExtractFlowTest {
     private val outputExisted = output.exists()
     private val before = output.list().orEmpty().toSet()
 
+    private val isEmulator = Build.HARDWARE == "ranchu"
+
     private fun created() = output.list().orEmpty().toSet() - before
 
     @Before
     fun prepare() {
         device.wakeUp()
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+            instrumentation.uiAutomation.grantRuntimePermission(
+                context.packageName, Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            )
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
         }
+        // Android blocks starting screens from the background, which another app left in front would cause.
+        // The system sometimes drops the request right after another app was opened, so it is repeated once.
+        val home = By.pkg(context.packageName).text("Choose archive")
+        repeat(2) {
+            if (!device.hasObject(home)) {
+                device.executeShellCommand("am start -W --user current -n ${context.packageName}/.MainActivity")
+                device.wait(Until.hasObject(home), 5_000)
+            }
+        }
+        find("Choose archive")
     }
 
     @After
@@ -81,9 +99,11 @@ class ExtractFlowTest {
         find("Continue").click()
     }
 
-    private fun assertTrip(folder: File) {
-        assertEquals("olá\n", File(folder, "fotos ação/nota 🦭.txt").readText())
-        assertEquals(20_000, File(folder, "numbers.txt").readLines().size)
+    private fun assertTrip(folder: File) = assertTrip { File(folder, it).readText() }
+
+    private fun assertTrip(read: (String) -> String) {
+        assertEquals("olá\n", read("fotos ação/nota 🦭.txt"))
+        assertEquals((1..20_000).joinToString("") { "$it\n" }, read("numbers.txt"))
     }
 
     @Test
@@ -104,37 +124,35 @@ class ExtractFlowTest {
 
     @Test
     fun opensTheFolderInTheSystemFileApp() {
+        val systemApp = device.executeShellCommand("pm list packages --user current documentsui").lines()
+            .map { it.removePrefix("package:").trim() }.first { it.endsWith(".documentsui") && ".overlay." !in it }
+        // It would otherwise show the deleted folder of an earlier run.
+        if (isEmulator) device.executeShellCommand("am force-stop $systemApp")
         view("mixed.7z")
         find("Extract").click()
         find("Open folder").click()
         waitUntil { device.currentPackageName != context.packageName }
-        device.waitForIdle()
-        device.pressBack()
-        find("Open folder")
-
-        // Android asks which app to use when there are several, so the system one is opened by name here.
-        val folder = checkNotNull((extractor.state.value as ExtractState.Finished).viewIntent)
-        val systemApp = device.executeShellCommand("pm list packages --user current documentsui").lines()
-            .map { it.removePrefix("package:").trim() }.first { it.endsWith(".documentsui") && ".overlay." !in it }
-        context.startActivity(Intent(folder).setPackage(systemApp).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (device.currentPackageName != systemApp) {
+            // Android asks which app to use when there are several, so the system one is opened by name here.
+            device.waitForIdle()
+            device.pressBack()
+            find("Open folder")
+            val folder = checkNotNull((extractor.state.value as ExtractState.Finished).viewIntent)
+            context.startActivity(Intent(folder).setPackage(systemApp).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         val shown = device.wait(Until.hasObject(By.pkg(systemApp).text("top.txt")), TIMEOUT)
         assertTrue("Folder is not shown, ${device.currentPackageName} is in front", shown)
-        device.pressBack()
     }
 
     /** Runs only on the emulator, because the picker shows the files of whoever owns the phone. */
     @Test
     fun picksTheArchiveAndTheFolderInTheSystemPicker() {
-        assumeTrue(Build.HARDWARE == "ranchu")
+        assumeTrue(isEmulator && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
         val downloads = checkNotNull(output.parentFile)
         val archive = File(downloads, "morsa-picker.7z")
         val folder = File(downloads, "morsa-picked").apply { mkdirs() }
         try {
             archive.outputStream().use { instrumentation.context.assets.open("mixed.7z").copyTo(it) }
-            context.startActivity(
-                checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK),
-            )
             find("Choose archive").click()
             openDownloads()
             tap(By.text(archive.name))
@@ -152,23 +170,44 @@ class ExtractFlowTest {
             }
             val results = folder.listFiles().orEmpty()
             assertEquals(2, results.size)
-            results.forEach { assertTrip(File(it, "trip")) }
+            results.forEach { result ->
+                // Files created through the picker belong to the system, so they can only be read through it.
+                assertTrip { path ->
+                    val file = pickedDocument("/${result.name}/trip/$path")
+                    checkNotNull(context.contentResolver.openInputStream(file)).use { it.reader().readText() }
+                }
+            }
             assertEquals(emptySet<String>(), created())
         } finally {
             archive.delete()
-            folder.deleteRecursively()
+            if (!folder.delete()) DocumentsContract.deleteDocument(context.contentResolver, pickedDocument(""))
         }
     }
+
+    private fun pickedDocument(path: String) =
+        DocumentsContract.buildDocumentUriUsingTree(pickedTree(), "primary:Download/morsa-picked$path")
 
     private fun pickedTree() =
         DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", "primary:Download/morsa-picked")
 
-    private fun tap(selector: BySelector) =
-        checkNotNull(device.wait(Until.findObject(selector), TIMEOUT)) { "No $selector" }.click()
+    private fun tap(selector: BySelector) {
+        var tapped = false
+        waitUntil {
+            try {
+                device.findObject(selector)?.click()?.also { tapped = true }
+            } catch (_: StaleObjectException) {
+                // The list was redrawn between finding and tapping.
+            }
+            tapped
+        }
+        device.waitForIdle()
+    }
 
+    /** Goes through the phone storage, because the folder picker does not list Downloads itself. */
     private fun openDownloads() {
         tap(By.desc("Show roots"))
-        tap(By.res("android:id/title").text("Downloads"))
+        tap(By.res("android:id/title").text(Build.MODEL))
+        tap(By.res("android:id/title").text(Environment.DIRECTORY_DOWNLOADS))
     }
 
     @Test
@@ -241,6 +280,7 @@ class ExtractFlowTest {
     @Test
     fun warnsAboutHugeContentKeepsWorkingInTheBackgroundAndCancelsCleanly() {
         val notifications = context.getSystemService(NotificationManager::class.java)
+        assumeTrue("Needs 4 GB of free space", output.parentFile!!.usableSpace > 4L shl 30)
         view("huge.7z")
         findContaining("expands to")
         find("Extract").click()
@@ -261,11 +301,20 @@ class ExtractFlowTest {
     fun reportsUnsafeEntries() {
         view("evil.zip")
         find("Extract").click()
-        find("Extracted")
+        find("Partly extracted")
         findContaining("4 items were not extracted")
         val top = File(output, created().single())
         assertEquals(listOf("ok.txt"), top.walk().filter { it.isFile }.map { it.name }.toList())
         assertFalse(File(output.parentFile, "escape.txt").exists())
+    }
+
+    @Test
+    fun warnsThatFilesMayBeMissingFromACutOffArchive() {
+        view("truncated.zip")
+        find("Extract").click()
+        find("Partly extracted")
+        findContaining("Some files may be missing")
+        assertEquals(setOf("part0.txt", "part1.txt"), File(output, created().single()).list().orEmpty().toSet())
     }
 
     @Test

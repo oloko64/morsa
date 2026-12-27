@@ -13,6 +13,7 @@ internal object SevenZipNative {
 
     interface CreateCallback {
         fun openInput(index: Int): Int
+        fun onSourceChanged(index: Int)
         fun onProgress(completed: Long, total: Long): Boolean
     }
 
@@ -38,6 +39,7 @@ internal object SevenZipNative {
     external fun detect(fd: Int): String?
     external fun open(fd: Int, password: String?, handleOut: LongArray): Int
     external fun close(handle: Long)
+    external fun isDamaged(handle: Long): Boolean
     external fun count(handle: Long): Int
     external fun list(handle: Long, paths: Array<String?>, sizes: LongArray, times: LongArray, flags: IntArray)
     external fun extract(handle: Long, indices: IntArray, password: String?, maxBytes: Long, callback: ExtractCallback): Int

@@ -49,6 +49,10 @@ object Archives {
             output.close()
             throw ArchiveException.UnsupportedPassword()
         }
+        items.groupingBy { it.path.trimEnd('/') }.eachCount().entries.find { it.value > 1 }?.let {
+            output.close()
+            throw ArchiveException.DuplicatePath(it.key)
+        }
         when (options) {
             is SevenZipOptions -> SevenZipWriter.create(output, items, options, password, progress)
             is ZipOptions -> SevenZipWriter.create(output, items, options, password, progress)

@@ -186,7 +186,7 @@ internal class ExtractController(private val context: Context) {
                     mutableState.update { if (it is ExtractState.Running) it.copy(fraction = fraction) else it }
                 },
             )
-            val isEmpty = report.extractedFiles == 0 && report.failures.isNotEmpty()
+            val isEmpty = report.extractedFiles == 0 && (report.failures.isNotEmpty() || report.archiveDamaged)
             if (isEmpty) discard(target)
             if (isEmpty && report.failures.all { it.reason == FailureReason.CORRUPT }) {
                 mutableState.value = ExtractState.Failed(name, Problem.DAMAGED)
@@ -198,6 +198,7 @@ internal class ExtractController(private val context: Context) {
                 location = if (isEmpty) null else target.label,
                 viewIntent = if (isEmpty) null else target.viewIntent,
                 skipped = report.failures.map { Skipped(it.entry.path, it.reason) },
+                isDamaged = report.archiveDamaged,
             )
         } catch (e: Throwable) {
             output?.let(::discard)

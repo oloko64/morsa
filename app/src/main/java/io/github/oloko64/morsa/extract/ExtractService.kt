@@ -77,7 +77,13 @@ class ExtractService : Service() {
     private fun announce(state: ExtractState) {
         val title = when (state) {
             is ExtractState.Finished ->
-                getString(if (state.location == null) R.string.finished_nothing else R.string.finished_title)
+                getString(
+                    when {
+                        state.location == null -> R.string.finished_nothing
+                        state.isDamaged || state.skipped.isNotEmpty() -> R.string.finished_partly
+                        else -> R.string.finished_title
+                    },
+                )
             is ExtractState.Failed -> getString(R.string.failed_title)
             is ExtractState.PasswordNeeded -> getString(R.string.password_title)
             else -> return

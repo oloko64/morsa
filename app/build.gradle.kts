@@ -3,6 +3,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val buildNumber = providers.environmentVariable("MORSA_BUILD_NUMBER").orNull?.toInt() ?: 1
+val releaseKeystore = providers.environmentVariable("MORSA_KEYSTORE_FILE").orNull
+
 android {
     namespace = "io.github.oloko64.morsa"
     ndkVersion = "30.0.16248370"
@@ -16,16 +19,28 @@ android {
         applicationId = "io.github.oloko64.morsa"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = buildNumber
+        versionName = "0.1.$buildNumber"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("MORSA_KEYSTORE_PASSWORD")
+                keyAlias = "morsa"
+                keyPassword = System.getenv("MORSA_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

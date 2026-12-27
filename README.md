@@ -42,7 +42,7 @@ Creating RAR archives is not possible because the format is proprietary.
 ## Roadmap
 
 - [x] Project setup and archive engines
-- [ ] Extract
+- [x] Extract
 - [ ] Compress
 - [ ] Saved defaults and settings
 - [ ] Archive viewer
@@ -62,11 +62,21 @@ Build the debug app:
 ./gradlew :app:assembleDebug
 ```
 
-Run the engine tests on a connected device or emulator:
+Run the engine and screen tests on a connected, unlocked device or emulator:
 
 ```bash
-./gradlew :engine:connectedDebugAndroidTest
+./gradlew connectedDebugAndroidTest
 ```
+
+Check the archives created by those tests with desktop tools (7-Zip, unzip, GNU tar, bsdtar, gzip, bzip2, xz, zstd and lz4):
+
+```bash
+scripts/verify-interop.sh "$(dirname "$(find engine/build/outputs/connected_android_test_additional_output -name SHA256SUMS | head -1)")"
+```
+
+### Releases
+
+GitHub Actions runs all of these checks on every branch. Every merge to `main` that passes them publishes a new version with a signed APK on the [releases page](https://github.com/oloko64/morsa/releases). The signing key is created once with `scripts/setup-signing.sh`.
 
 ## License
 

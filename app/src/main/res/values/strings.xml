@@ -38,6 +38,8 @@
 
     <string name="extracting">Extracting…</string>
     <string name="finished_title">Extracted</string>
+    <string name="finished_partly">Partly extracted</string>
+    <string name="warning_damaged">The archive is damaged or incomplete. Some files may be missing.</string>
     <string name="finished_nothing">Nothing was extracted</string>
     <string name="finished_message">%1$s in %2$s</string>
     <string name="open_folder">Open folder</string>

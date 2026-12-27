@@ -29,6 +29,7 @@ internal object SevenZipWriter {
     ) {
         val callback = object : SevenZipNative.CreateCallback {
             override fun openInput(index: Int) = items[index].open().detachFd()
+            override fun onSourceChanged(index: Int): Unit = throw ArchiveException.SourceChanged(items[index].path)
             override fun onProgress(completed: Long, total: Long) = progress.onProgress(completed, total)
         }
         SevenZipNative.check(
