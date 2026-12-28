@@ -51,7 +51,11 @@ GitHub deletes the artifact after 90 days.
 
 ### Uploading a version
 
-Merging does not publish to Google Play. Run the upload by hand in **Actions > Publish to Google Play > Run workflow**, or with:
+Merging does not publish to Google Play. Upload a version with the workflow, or by hand in Play Console.
+
+#### With the workflow
+
+Run it in **Actions > Publish to Google Play > Run workflow**, or with:
 
 ```bash
 gh workflow run play.yml -f track=internal
@@ -72,6 +76,36 @@ The workflow needs a service account, set up once:
 ```bash
 gh secret set PLAY_SERVICE_ACCOUNT_JSON < key.json
 ```
+
+#### By hand in Play Console
+
+This needs no service account.
+
+1. Download the bundle of the version. Take the run id from the address of the CI run on `main` that released it:
+
+   ```bash
+   gh run download <run id> --name play-store-bundle
+   ```
+
+2. In [Play Console](https://play.google.com/console), open Morsa, then **Test and release > Testing > Internal testing** or **Test and release > Production**.
+3. Select **Create new release** and upload the `.aab` file.
+4. Write the release notes of each language inside its tags:
+
+   ```
+   <en-US>
+   What is new.
+   </en-US>
+   <pt-BR>
+   O que há de novo.
+   </pt-BR>
+   ```
+
+5. Select **Next** and check the warnings. On internal testing, select **Save and publish**: the testers get the release, and you are done.
+6. On production, select **Save**, then open **Publishing overview** and send the changes for review.
+
+To move a version from internal testing to production, do not upload it again. Open the release in **Internal testing**, select **Promote release > Production** and continue from step 4.
+
+With managed publishing off, a production release goes live as soon as Google approves it.
 
 ### Other notes
 
