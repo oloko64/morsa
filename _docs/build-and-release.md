@@ -47,12 +47,72 @@ Google Play takes an app bundle (`.aab`) instead of an APK. The release job buil
 gh run download <run id> --name play-store-bundle
 ```
 
-GitHub deletes the artifact after 90 days. The upload to Play Console is done by hand.
+GitHub deletes the artifact after 90 days.
+
+### Uploading a version
+
+Merging does not publish to Google Play. Upload a version with the workflow, or by hand in Play Console.
+
+#### With the workflow
+
+Run it in **Actions > Publish to Google Play > Run workflow**, or with:
+
+```bash
+gh workflow run play.yml -f track=internal
+```
+
+- `tag` is the release to upload. Leave it empty for the latest one.
+- `internal` publishes to the internal testers. `production` creates a draft, which you review and send in Play Console.
+- The release notes are the `changelogs/default.txt` files in `fastlane/metadata/android`, as they are at the tag. Update them before merging the version you want to publish.
+- Google Play accepts each version once. To move a version from internal testing to production, promote it in Play Console.
+
+The workflow needs a service account, set up once:
+
+1. In Google Cloud, create a project and enable the **Google Play Android Developer API**.
+2. Create a service account and a JSON key for it.
+3. In Play Console, under **Users and permissions**, invite the address of the service account. Give it access to Morsa only, with the permissions to release to testing tracks and to production.
+4. Save the key as a secret, then delete the file:
+
+```bash
+gh secret set PLAY_SERVICE_ACCOUNT_JSON < key.json
+```
+
+#### By hand in Play Console
+
+This needs no service account.
+
+1. Download the bundle of the version. Take the run id from the address of the CI run on `main` that released it:
+
+   ```bash
+   gh run download <run id> --name play-store-bundle
+   ```
+
+2. In [Play Console](https://play.google.com/console), open Morsa, then **Test and release > Testing > Internal testing** or **Test and release > Production**.
+3. Select **Create new release** and upload the `.aab` file.
+4. Write the release notes of each language inside its tags:
+
+   ```
+   <en-US>
+   What is new.
+   </en-US>
+   <pt-BR>
+   O que há de novo.
+   </pt-BR>
+   ```
+
+5. Select **Next** and check the warnings. On internal testing, select **Save and publish**: the testers get the release, and you are done.
+6. On production, select **Save**, then open **Publishing overview** and send the changes for review.
+
+To move a version from internal testing to production, do not upload it again. Open the release in **Internal testing**, select **Promote release > Production** and continue from step 4.
+
+With managed publishing off, a production release goes live as soon as Google approves it.
+
+### Other notes
 
 - Give Google the existing signing key when you create the app in Play Console. With a key made by Google, the copies from GitHub and from Google Play could not update each other.
 - Google Play only accepts a `versionCode` that it has not seen before. Every CI run has a new one, but a repeated run keeps its number.
 - The bundle always contains both languages, because the language of the app can differ from the languages of the phone.
-- The store texts and images are in [`fastlane/metadata/android`](../fastlane/metadata/android), one folder for each language. They are copied to Play Console by hand. The limits are 30 characters for the title, 80 for the short description and 4,000 for the full description.
+- The store texts and images are in [`fastlane/metadata/android`](../fastlane/metadata/android), one folder for each language. They are copied to Play Console by hand, except the release notes. The limits are 30 characters for the title, 80 for the short description and 4,000 for the full description.
 - The icon comes from `design/icon.svg`, and the feature graphic from `design/feature-graphic.svg`.
 - The [privacy policy](../PRIVACY.md) must stay at the same address, because the app and Google Play link to it. Update it when the app stores something new or gets another permission.
 

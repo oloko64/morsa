@@ -1,0 +1,62 @@
+name: Publish to Google Play
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v0.2.1. Empty for the latest release
+        required: false
+      track:
+        description: Production only creates a draft
+        type: choice
+        options: [internal, production]
+        default: internal
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: play-upload
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Find the version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag=${INPUT_TAG:-$(gh release view --json tagName --jq .tagName)}
+          echo "TAG=$tag" >>"$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - name: Download the bundle built by CI
+        run: |
+          run=$(gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)" --branch main --event push \
+            --status success --json databaseId --jq '.[0].databaseId')
+          if [ -z "$run" ]; then
+            echo "::error::No successful CI run on main for $TAG."
+            exit 1
+          fi
+          gh run download "$run" --name play-store-bundle --dir bundle
+      - name: Upload to Google Play
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          TRACK: ${{ inputs.track }}
+        run: |
+          if [ -z "$SUPPLY_JSON_KEY_DATA" ]; then
+            echo "::error::The PLAY_SERVICE_ACCOUNT_JSON secret is missing. See _docs/build-and-release.md."
+            exit 1
+          fi
+          status=completed
+          if [ "$TRACK" = production ]; then status=draft; fi
+          fastlane supply --aab bundle/*.aab --package_name io.github.oloko64.morsa \
+            --track "$TRACK" --release_status "$status" \
+            --skip_upload_apk --skip_upload_metadata --skip_upload_images --skip_upload_screenshots
