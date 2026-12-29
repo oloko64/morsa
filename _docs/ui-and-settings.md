@@ -44,7 +44,7 @@ The viewer draws its own rows, because its list can be too long for a `Group`.
 | Setting | Default |
 |---|---|
 | Theme: system, light or dark | System |
-| Colors: wallpaper or one of seven palettes | Wallpaper on Android 12 and later, otherwise blue and yellow |
+| Colors: wallpaper or one of seven palettes | Wallpaper on Android 12 and later, otherwise Morsa |
 | File picker: system, another app or ask | System |
 | Output folder | `Download/Morsa` |
 | Check new archives | On |

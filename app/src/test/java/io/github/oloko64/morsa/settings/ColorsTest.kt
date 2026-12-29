@@ -14,11 +14,11 @@ class ColorsTest {
     }
 
     @Test
-    fun startsWithTheWallpaperOrWithBlueAndYellow() {
+    fun startsWithTheWallpaperOrWithMorsa() {
         assertEquals(Colors.WALLPAPER, Colors.of(null, 31))
-        assertEquals(Colors.BLUE_YELLOW, Colors.of(null, 30))
+        assertEquals(Colors.MORSA, Colors.of(null, 30))
         assertEquals(Colors.GREEN, Colors.of("GREEN", 30))
-        assertEquals("From a newer phone", Colors.BLUE_YELLOW, Colors.of("WALLPAPER", 30))
+        assertEquals("From a newer phone", Colors.MORSA, Colors.of("WALLPAPER", 30))
         assertEquals("From a newer version", Colors.WALLPAPER, Colors.of("GOLD", 31))
     }
 }
