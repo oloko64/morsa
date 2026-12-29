@@ -125,7 +125,7 @@ The Compress screen shows the format, a level preset and the password field. A *
 ### Colors
 
 - The settings offer the wallpaper and seven palettes. Every one works in light and dark.
-- Android 12 and later start with the wallpaper. Other versions have no colors from the wallpaper, so they do not offer it and start with **Blue and yellow**.
+- Android 12 and later start with the wallpaper. Other versions have no colors from the wallpaper, so they do not offer it and start with **Morsa**.
 - In **Blue and yellow**, blue is the main color. Yellow only marks what is active.
 - There is no red palette, because red means an error.
 - Rejected: a free color picker, because some colors would be hard to read.

@@ -34,7 +34,7 @@ internal enum class Colors {
         /** A backup can come from a phone that offers more. */
         fun of(name: String?, sdk: Int = Build.VERSION.SDK_INT): Colors {
             val offered = offered(sdk)
-            return offered.find { it.name == name } ?: if (WALLPAPER in offered) WALLPAPER else BLUE_YELLOW
+            return offered.find { it.name == name } ?: if (WALLPAPER in offered) WALLPAPER else MORSA
         }
     }
 }
